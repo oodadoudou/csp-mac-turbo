@@ -6,12 +6,18 @@
 
 #include "hooks.h"
 #include "hud.h"
+#include "language.h"
 
 namespace turbo {
 
 NSUserDefaults* settingsStore() {
     static NSUserDefaults* store = [[NSUserDefaults alloc] initWithSuiteName:@"local.csp-mac-turbo"];
     return store;
+}
+
+bool inChinese() {
+    NSString* chosen = [settingsStore() stringForKey:@"language"];
+    return [(chosen ?: NSLocale.preferredLanguages.firstObject) hasPrefix:@"zh"];
 }
 
 namespace {
@@ -60,7 +66,7 @@ void toggle() {
     [settingsStore() setBool:on forKey:@"enabled"];
     apply();
     notify_post(kChanged);
-    showHud(on ? @"加速 开" : @"加速 关");
+    showHud(on ? say(@"加速 开", @"Acceleration on") : say(@"加速 关", @"Acceleration off"));
 }
 
 }  // namespace

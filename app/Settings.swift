@@ -50,10 +50,10 @@ enum Feature: String, CaseIterable, Identifiable {
     var isOnByDefault: Bool { self == .liquify || self == .preview }
     var name: String {
         switch self {
-        case .liquify: "液化"
-        case .preview: "调色实时预览"
-        case .spacing: "细腻档（3%）"
-        case .picker: "取色器"
+        case .liquify: say("液化", "Liquify")
+        case .preview: say("调色实时预览", "Live colour adjustment")
+        case .spacing: say("细腻档（3%）", "3% dab spacing")
+        case .picker: say("取色器", "Colour picker")
         }
     }
 }
@@ -65,6 +65,7 @@ struct Settings {
 
     var isEnabled: Bool { store.object(forKey: "enabled") as? Bool ?? true }
     var shortcut: Shortcut? { Shortcut(stored: store.dictionary(forKey: "shortcut")) }
+    var language: Language? { store.string(forKey: "language").flatMap(Language.init) }
     /// Process and build that reported in last.
     var active: (pid: Int32, build: String)? {
         guard let info = store.dictionary(forKey: "active"), let pid = info["pid"] as? Int, let build = info["build"] as? String else { return nil }
@@ -75,6 +76,7 @@ struct Settings {
 
     func set(enabled: Bool) { write(enabled, "enabled") }
     func set(_ feature: Feature, on: Bool) { write(on, feature.rawValue) }
+    func set(language: Language) { write(language.rawValue, "language") }
     func set(shortcut: Shortcut?) { write(shortcut?.stored, "shortcut") }
 
     func observe(_ change: @escaping () -> Void) {

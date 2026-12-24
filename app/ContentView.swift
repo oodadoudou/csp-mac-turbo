@@ -5,7 +5,7 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Palette(title: "加速", symbol: "bolt") { switches }
+            Palette(title: say("加速", "Acceleration"), symbol: "bolt") { switches }
             if !model.hosts.isEmpty {
                 Theme.frame.frame(height: 8)
                 Palette(title: "CLIP STUDIO PAINT", symbol: "paintbrush.pointed") { installations }
@@ -18,6 +18,7 @@ struct ContentView: View {
             Text("CSP Mac Turbo").foregroundStyle(Theme.dim).frame(height: titleBar).offset(y: -titleBar).accessibilityHidden(true)
         }
         .background(Theme.frame.ignoresSafeArea())
+        .id(model.language)
     }
 
     private let titleBar: CGFloat = 32
@@ -25,10 +26,10 @@ struct ContentView: View {
 
     @ViewBuilder private var switches: some View {
         HStack(spacing: 12) {
-            Toggle("加速", isOn: Binding(get: { model.isEnabled }, set: model.set(enabled:)))
+            Toggle(say("加速", "Acceleration"), isOn: Binding(get: { model.isEnabled }, set: model.set(enabled:)))
                 .toggleStyle(LatchStyle(symbol: "power"))
-                .help(model.isEnabled ? "暂停" : "继续")
-                .accessibilityLabel("加速")
+                .help(model.isEnabled ? say("暂停", "Pause") : say("继续", "Resume"))
+                .accessibilityLabel(say("加速", "Acceleration"))
                 .disabled(!isInstalled)
             Text(model.status.text).font(.system(size: 14, weight: .medium))
             Spacer(minLength: 0)
@@ -38,9 +39,20 @@ struct ContentView: View {
         row(.picker).disabled(!isInstalled)
         Divider()
         HStack {
-            Text("快捷键")
+            Text(say("快捷键", "Shortcut"))
             Spacer()
             ShortcutField(shortcut: model.shortcut, change: model.set(shortcut:))
+        }
+        .padding(.horizontal, Theme.margin)
+        .frame(height: 40)
+        Divider()
+        HStack {
+            Text(say("语言", "Language"))
+            Spacer()
+            Button(action: { model.set(language: model.language.other) }) { Text(model.language.name).frame(minWidth: 68) }
+                .buttonStyle(TextButton())
+                .accessibilityLabel(say("语言", "Language"))
+                .accessibilityValue(model.language.name)
         }
         .padding(.horizontal, Theme.margin)
         .frame(height: 40)
@@ -85,16 +97,16 @@ private struct HostRow: View {
 
     @ViewBuilder private var actions: some View {
         if !host.isInstalled {
-            Button("安装") { model.install(host) }.buttonStyle(TextButton()).disabled(!host.isSupported)
+            Button(say("安装", "Install")) { model.install(host) }.buttonStyle(TextButton()).disabled(!host.isSupported)
         } else {
             if model.needsUpdate(host) {
-                Button("更新") { model.install(host) }.buttonStyle(TextButton())
+                Button(say("更新", "Update")) { model.install(host) }.buttonStyle(TextButton())
             }
             HStack(spacing: 2) {
-                IconButton(symbol: "arrow.up.forward.app", name: "打开 CSP") { model.open(host) }
-                if !model.needsUpdate(host) { IconButton(symbol: "arrow.clockwise", name: "重新安装") { model.install(host) } }
-                IconButton(symbol: "square.and.arrow.up", name: "导出日志", action: model.exportLog)
-                IconButton(symbol: "trash", name: "卸载") { model.uninstall(host) }
+                IconButton(symbol: "arrow.up.forward.app", name: say("打开 CSP", "Open CSP")) { model.open(host) }
+                if !model.needsUpdate(host) { IconButton(symbol: "arrow.clockwise", name: say("重新安装", "Reinstall")) { model.install(host) } }
+                IconButton(symbol: "square.and.arrow.up", name: say("导出日志", "Export log"), action: model.exportLog)
+                IconButton(symbol: "trash", name: say("卸载", "Uninstall")) { model.uninstall(host) }
             }
         }
     }

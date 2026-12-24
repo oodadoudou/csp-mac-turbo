@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "csp_colour.h"
+#include "language.h"
 #include "log.h"
 #include "picker_views.h"
 #include "settings.h"
@@ -12,7 +13,7 @@ using namespace turbo;
 
 namespace {
 
-constexpr CGFloat kMargin = 10, kSide = 244, kSmallSide = 150, kRow = 26, kTrack = 20, kLabel = 34, kNumber = 30, kButton = 26;
+constexpr CGFloat kMargin = 10, kSide = 244, kSmallSide = 150, kRow = 26, kTrack = 20, kLabel = 34, kEnglishLabel = 48, kNumber = 30, kButton = 26;
 constexpr int kRows = 4;
 constexpr NSTimeInterval kPoll = 1.0 / 15;
 constexpr double kNeutral = 0.002;  // below this chroma a colour has no hue of its own
@@ -36,6 +37,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 @interface CSPMTPicker : NSObject <NSWindowDelegate>
 - (instancetype)initWith:(CspColour)csp;
 - (void)setVisible:(bool)visible;
+- (void)applyLanguage;
 @end
 
 @implementation CSPMTPicker {
@@ -59,8 +61,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     _mixAt = -1;
     [self build];
     [self connect];
-    [self applyPin];
-    [self applySize];
+    [self applyLanguage];
     return self;
 }
 
@@ -86,7 +87,6 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
                                         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskNonactivatingPanel
                                           backing:NSBackingStoreBuffered
                                             defer:YES];
-    _panel.title = @"取色器";
     _panel.releasedWhenClosed = NO;
     _panel.becomesKeyOnlyIfNeeded = YES;  // keys keep going to the canvas
     _panel.delegate = self;
@@ -96,12 +96,11 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     _plane = [CSPMTColourPlane new];
     [_panel.contentView addSubview:_plane];
     NSMutableArray *names = [NSMutableArray array], *numbers = [NSMutableArray array], *tracks = [NSMutableArray array];
-    for (NSString* name in @[ @"明度", @"彩度", @"色相", @"混合" ]) {
+    for (int row = 0; row < kRows; ++row) {
         CSPMTColourTrack* track = [CSPMTColourTrack new];
-        track.accessibilityLabel = name;
         [_panel.contentView addSubview:track];
         [tracks addObject:track];
-        [names addObject:[self text:name number:false]];
+        [names addObject:[self text:@"" number:false]];
         if (tracks.count < kRows) [numbers addObject:[self text:@"" number:true]];
     }
     _tracks = tracks;
@@ -128,6 +127,14 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     button.accessibilityLabel = name;
 }
 
+- (void)applyLanguage {
+    _panel.title = say(@"取色器", @"Picker");
+    NSArray<NSString*>* names = @[ say(@"明度", @"Light"), say(@"彩度", @"Chroma"), say(@"色相", @"Hue"), say(@"混合", @"Mix") ];
+    for (int row = 0; row < kRows; ++row) _names[row].stringValue = _tracks[row].accessibilityLabel = names[row];
+    [self applyPin];
+    [self applySize];
+}
+
 - (void)togglePin {
     [settingsStore() setBool:![settingsStore() boolForKey:kUnpinned] forKey:kUnpinned];
     [self applyPin];
@@ -138,7 +145,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     const bool pinned = ![settingsStore() boolForKey:kUnpinned];
     _panel.level = pinned ? NSFloatingWindowLevel : NSNormalWindowLevel;
     _panel.hidesOnDeactivate = pinned;
-    [self show:pinned ? @"pin.fill" : @"pin" name:pinned ? @"取消钉住" : @"钉住" on:_pin];
+    [self show:pinned ? @"pin.fill" : @"pin" name:pinned ? say(@"取消钉住", @"Unpin") : say(@"钉住", @"Pin") on:_pin];
 }
 
 - (void)toggleSize {
@@ -156,13 +163,13 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     _plane.frame = NSMakeRect(kMargin, kMargin / 2 + rows * kRow + kMargin / 2, side, side);
     for (int row = 0; row < kRows; ++row) {
         const bool visible = row < rows, numbered = !small && row < int(_numbers.count);
-        const CGFloat y = kMargin / 2 + (rows - 1 - row) * kRow, label = small ? 0 : kLabel;
+        const CGFloat y = kMargin / 2 + (rows - 1 - row) * kRow, label = small ? 0 : inChinese() ? kLabel : kEnglishLabel;
         _tracks[row].hidden = !visible;
         _tracks[row].frame = NSMakeRect(kMargin + label, y + (kRow - kTrack) / 2, side - label - (numbered ? kNumber : 0), kTrack);
-        [self put:_names[row] x:kMargin y:y width:kLabel visible:!small];
+        [self put:_names[row] x:kMargin y:y width:label visible:!small];
         if (row < int(_numbers.count)) [self put:_numbers[row] x:kMargin + side - kNumber y:y width:kNumber visible:numbered];
     }
-    [self show:small ? @"arrow.up.left.and.arrow.down.right" : @"arrow.down.right.and.arrow.up.left" name:small ? @"展开" : @"缩小" on:_size];
+    [self show:small ? @"arrow.up.left.and.arrow.down.right" : @"arrow.down.right.and.arrow.up.left" name:small ? say(@"展开", @"Expand") : say(@"缩小", @"Shrink") on:_size];
     _panel.contentView.needsDisplay = YES;
 }
 
@@ -287,6 +294,7 @@ namespace turbo {
 
 void showPicker(bool visible, const mach_header_64* image) {
     static CSPMTPicker* picker = nil;
+    static bool chinese = inChinese();
     if (!visible && !picker) return;
     // CSP's windows do not exist yet while plug-ins are loaded.
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -294,6 +302,10 @@ void showPicker(bool visible, const mach_header_64* image) {
             const auto csp = CspColour::in(image);
             if (!csp) return logf("no colour picker for this CSP build");
             picker = [[CSPMTPicker alloc] initWith:*csp];
+        }
+        if (chinese != inChinese()) {
+            chinese = !chinese;
+            [picker applyLanguage];
         }
         [picker setVisible:visible];
     });

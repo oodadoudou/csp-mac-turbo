@@ -11,7 +11,7 @@ struct ShortcutField: View {
 
     var body: some View {
         Button(action: { isRecording ? stop() : record() }) {
-            Text(isRecording ? "按键…" : shortcut?.text ?? "无")
+            Text(isRecording ? say("按键…", "Press keys…") : shortcut?.text ?? say("无", "None"))
                 .foregroundStyle(shortcut == nil && !isRecording ? Theme.dim : Theme.text)
                 .frame(minWidth: 76)
                 .padding(.horizontal, 10)
@@ -20,8 +20,8 @@ struct ShortcutField: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("快捷键")
-        .accessibilityValue(shortcut?.text ?? "无")
+        .accessibilityLabel(say("快捷键", "Shortcut"))
+        .accessibilityValue(shortcut?.text ?? say("无", "None"))
         .onDisappear(perform: stop)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
     }

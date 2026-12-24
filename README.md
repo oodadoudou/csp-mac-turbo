@@ -6,6 +6,7 @@
   <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%2013%2B%20%7C%20Apple%20Silicon-lightgrey?style=flat-square">
   <img alt="CLIP STUDIO PAINT 5.0.4" src="https://img.shields.io/badge/CLIP%20STUDIO%20PAINT-5.0.4-lightgrey?style=flat-square">
 </p>
+<p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
   <img src="assets/readme/screenshots/panel.webp" width="320" alt="CSP Mac Turbo control panel">
@@ -24,7 +25,8 @@
 - **Live colour adjustment** — the picture follows while you drag hue, levels and curves.
 - **Colour picker** — a small window over the canvas that shows every colour of the same lightness, so hue can change while light and shade stay. It follows CSP's colour and sets it directly, and can be pinned, shrunk or expanded.
 - **3 % spacing step** — an optional setting for brushes with very dense dabs. It changes strokes slightly, so it is off by default.
-- **Control panel** — pause and resume at once, set a shortcut, open CSP, install, update or remove the plug-in, and export a log. The panel is in Chinese.
+- **Control panel** — pause and resume at once, set a shortcut, open CSP, install, update or remove the plug-in, and export a log.
+- **English and Chinese** — the panel and the colour picker follow the system language, or the one chosen in the panel.
 
 | 4000×4000 canvas, M2 Pro | CSP alone | With CSP Mac Turbo |
 | ------------------------ | --------- | ------------------ |
@@ -53,14 +55,14 @@ cd csp-mac-turbo
 open "build/CSP Mac Turbo.app"
 ```
 
-Press **安装** (Install) in the panel, then restart CSP. If CSP is not in `/Applications/CLIP STUDIO 1.5`, set `CSP_BINARY` to the path of its executable before building.
+Press **Install** in the panel, then restart CSP. If CSP is not in `/Applications/CLIP STUDIO 1.5`, set `CSP_BINARY` to the path of its executable before building.
 
 ### Development
 
 ```bash
 tools/test.sh          # compares every replacement with CSP's own code
 ./build.sh dev         # adds a profiler and a stroke benchmark
-./switch.sh off         # the main switch, from the command line; or: on
+./switch.sh off        # the main switch, from the command line; or: on
 ```
 
 Background, in Chinese: [designing CSP plug-ins](docs/plugin-guide.zh-CN.md), [measurements and choice of methods](docs/research.zh-CN.md), [Android tablets](docs/android.zh-CN.md).

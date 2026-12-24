@@ -5,13 +5,13 @@ enum Status: Equatable {
 
     var text: String {
         switch self {
-        case .active: "加速中"
-        case .paused: "已暂停"
-        case .restartNeeded: "重启 CSP 后生效"
-        case .cspClosed: "CSP 未打开"
-        case .notInstalled: "未安装"
-        case .unsupported: "不支持这个版本的 CSP"
-        case .cspMissing: "没有找到 CSP"
+        case .active: say("加速中", "On")
+        case .paused: say("已暂停", "Paused")
+        case .restartNeeded: say("重启 CSP 后生效", "Restart CSP to apply")
+        case .cspClosed: say("CSP 未打开", "CSP is not open")
+        case .notInstalled: say("未安装", "Not installed")
+        case .unsupported: say("不支持这个版本的 CSP", "This CSP version is not supported")
+        case .cspMissing: say("没有找到 CSP", "CSP not found")
         }
     }
 }
@@ -24,6 +24,7 @@ final class Model: ObservableObject {
     @Published private(set) var shortcut: Shortcut?
     @Published private(set) var status = Status.cspClosed
     @Published private(set) var failure: String?
+    @Published private(set) var language = Language.current
 
     private let settings = Settings()
     private let plugin = Plugin.embedded
@@ -61,22 +62,27 @@ final class Model: ObservableObject {
         readSettings()
     }
 
+    func set(language: Language) {
+        settings.set(language: language)
+        readSettings()
+    }
+
     func needsUpdate(_ host: Host) -> Bool { host.isInstalled && host.installedBuild != plugin?.build }
 
     func install(_ host: Host) {
-        attempt("安装失败") {
+        attempt(say("安装失败", "Could not install")) {
             guard let plugin else { throw CocoaError(.fileNoSuchFile) }
             try host.install(plugin)
         }
     }
 
-    func uninstall(_ host: Host) { attempt("卸载失败") { try host.uninstall() } }
+    func uninstall(_ host: Host) { attempt(say("卸载失败", "Could not uninstall")) { try host.uninstall() } }
 
     /// Starts CSP, or brings it to the front when it is already running.
     func open(_ host: Host) {
         NSWorkspace.shared.openApplication(at: host.url, configuration: .init()) { [weak self] _, error in
             guard let error else { return }
-            Task { @MainActor in self?.failure = "打不开 CSP：\(error.localizedDescription)" }
+            Task { @MainActor in self?.failure = say("打不开 CSP：", "Could not open CSP: ") + error.localizedDescription }
         }
     }
 
@@ -84,7 +90,7 @@ final class Model: ObservableObject {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "CSP Mac Turbo.log"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        attempt("导出失败") { try Report.text(hosts: hosts, plugin: plugin, status: status).write(to: url, atomically: true, encoding: .utf8) }
+        attempt(say("导出失败", "Could not export")) { try Report.text(hosts: hosts, plugin: plugin, status: status).write(to: url, atomically: true, encoding: .utf8) }
     }
 
     private func attempt(_ title: String, _ action: () throws -> Void) {
@@ -101,6 +107,7 @@ final class Model: ObservableObject {
         isEnabled = settings.isEnabled
         features = Set(Feature.allCases.filter(settings.isOn))
         shortcut = settings.shortcut
+        language = Language.current
         status = currentStatus()
     }
 
