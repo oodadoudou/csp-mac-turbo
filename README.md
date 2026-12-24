@@ -24,8 +24,9 @@
 - **Faster liquify** — each step takes about a quarter of the time.
 - **Live colour adjustment** — the picture follows while you drag hue, levels and curves.
 - **Colour picker** — a small window over the canvas that shows every colour of the same lightness, so hue can change while light and shade stay. It follows CSP's colour and sets it directly, and can be pinned, shrunk or expanded.
-- **3 % spacing step** — an optional setting for brushes with very dense dabs. It changes strokes slightly, so it is off by default.
+- **Slow brush** — speeds up brushes with very dense dabs, in steps from 1 to 10. A higher step is faster and changes strokes slightly, so it is off by default.
 - **Control panel** — pause and resume at once, set a shortcut, open CSP, install, update or remove the plug-in, and export a log.
+- **Updates itself** — new releases are fetched from GitHub and checked before they replace the old version.
 - **English and Chinese** — the panel and the colour picker follow the system language, or the one chosen in the panel.
 
 | 4000×4000 canvas, M2 Pro | CSP alone | With CSP Mac Turbo |
@@ -40,7 +41,7 @@ Most brushes up to about 100 px already take only 3–4 ms in CSP, so they feel 
 
 ### Why CSP Mac Turbo
 
-- **The same picture** — with the 3 % step off, results match CSP's own byte for byte.
+- **The same picture** — with Slow brush off, results match CSP's own byte for byte.
 - **CSP's files stay untouched** — it adds one plug-in to CSP's plug-in folder, and removing that plug-in restores everything.
 - **Careful with versions** — any CSP build other than 5.0.4 is left alone, and the plug-in stays idle.
 
@@ -50,9 +51,29 @@ Most brushes up to about 100 px already take only 3–4 ms in CSP, so they feel 
 2. Drag **CSP Mac Turbo** onto **Applications**, then open it from there.
 3. Press **Install**, then quit and reopen CSP.
 
-macOS stops the first launch because the app is not registered with Apple. Press **Done**, open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
+CSP shows a short "Acceleration on" when it starts. Nothing else has to be opened.
 
-To remove it, press the bin icon in the panel.
+To remove the plug-in, press the bin icon in the panel.
+
+#### If macOS will not open the app
+
+The app is not registered with Apple, so macOS stops it the first time. Either of these is needed only once.
+
+**In System Settings**
+
+1. Open the app and press **Done** in the warning.
+2. Open **System Settings → Privacy & Security** and scroll down to **Security**.
+3. Next to "CSP Mac Turbo" press **Open Anyway**, then enter your password.
+
+**Or with one command** in Terminal, after dragging the app to Applications:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/CSP Mac Turbo.app"
+```
+
+#### Updates
+
+The panel looks for a new release on GitHub each time it opens and installs it by itself, including the plug-in inside CSP. The new version works after CSP is restarted.
 
 ### Development
 
@@ -60,8 +81,9 @@ Building needs CLIP STUDIO PAINT 5.0.4 and the Xcode command line tools (`xcode-
 
 ```bash
 ./build_app.sh         # the panel with the plug-in inside
-./build_dmg.sh         # the installer; also needs rsvg-convert and uv
+./build_dmg.sh         # the installer and the update archive; also needs rsvg-convert and uv
 tools/test.sh          # compares every replacement with CSP's own code
+tools/test_update.sh   # tries good and bad releases on a local page
 ./build.sh dev         # adds a profiler and a stroke benchmark
 ./switch.sh off        # the main switch, from the command line; or: on
 ```

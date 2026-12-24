@@ -14,6 +14,7 @@ clang++ "${flags[@]}" -bundle src/*.cpp src/*.mm build/gen/patch.o -framework Ap
 python3 tools/copy_list.py "$out/Contents/MacOS/CSPMacTurbo" build/gen/copies.json "$out/Contents/Resources/LocalCode.plist"
 cp Info.plist "$out/Contents/"
 plutil -replace CFBundleVersion -string "$(date +%Y%m%d.%H%M%S)" "$out/Contents/Info.plist"
+plutil -insert CSPVersion -string "$(plutil -extract CFBundleShortVersionString raw "$(dirname "$csp")/../Info.plist")" "$out/Contents/Info.plist"
 plutil -insert CSPBuild -string "$(awk '$1 == "uuid" {print $2}' targets.txt)" "$out/Contents/Info.plist"
 codesign -s - --force "$out"
 echo "built $out"

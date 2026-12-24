@@ -15,6 +15,8 @@ clang++ "${flags[@]}" tools/oracle_tips.cpp src/tips.cpp src/texture.cpp -o "$tm
 clang++ "${flags[@]}" tools/oracle_paint.cpp src/paint.cpp src/edge.cpp src/texture.cpp src/pool.cpp src/log.cpp -o "$tmp/oracle_paint" &
 clang++ "${flags[@]}" -fobjc-arc tools/hook_host.mm -framework AppKit -o "$tmp/hook_host" &
 clang++ "${flags[@]}" tools/colour_test.cpp src/colour.cpp -o "$tmp/colour_test" &
+clang++ "${flags[@]}" tools/spacing_test.cpp src/spacing.cpp -o "$tmp/spacing_test" &
+swiftc -parse-as-library app/{Plugin,LocalCode,Language,Settings}.swift tools/host_test.swift -o "$tmp/host_test" &
 wait
 # side by side on separate cores; each prints when it is done
 status=0
@@ -24,6 +26,8 @@ run "$tmp/oracle_tips" "$tmp/csp" & b=$!
 run "$tmp/oracle_paint" "$tmp/csp" & c=$!
 run "$tmp/hook_host" "$tmp/csp" "$tmp/CSPMacTurbo.bundle/Contents/MacOS/CSPMacTurbo" & d=$!
 run "$tmp/colour_test" & e=$!
-for job in $a $b $c $d $e; do wait "$job" || status=1; done
-cat "$tmp"/{oracle,oracle_tips,oracle_paint,colour_test,hook_host}.txt
+run "$tmp/spacing_test" & f=$!
+run "$tmp/host_test" & g=$!
+for job in $a $b $c $d $e $f $g; do wait "$job" || status=1; done
+cat "$tmp"/{oracle,oracle_tips,oracle_paint,colour_test,spacing_test,host_test,hook_host}.txt
 exit $status

@@ -13,6 +13,9 @@ enum Theme {
     static let text = shade(light: 0x2E2E2E, dark: 0xE4E4E4)
     static let dim = shade(light: 0x636363, dark: 0xADADAD)
     static let selected = shade(light: 0xA9B7D6, dark: 0x606B83)
+    static let selectedHover = shade(light: 0xB7C3DE, dark: 0x6C7893)
+    static let selectedPressed = shade(light: 0x95A5C9, dark: 0x515B72)
+    static let controlHover = shade(light: 0xFFFFFF, dark: 0x656565)
     static let selectedEdge = shade(light: 0x7387B5, dark: 0x8D9BBB)
     static let warning = shade(light: 0x9B3A2C, dark: 0xF0A193)
 

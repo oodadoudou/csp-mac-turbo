@@ -44,16 +44,34 @@ struct Shortcut: Equatable {
 enum Feature: String, CaseIterable, Identifiable {
     case liquify, preview, spacing, picker
 
-    static let speed: [Feature] = [.liquify, .preview, .spacing]
-
     var id: String { rawValue }
     var isOnByDefault: Bool { self == .liquify || self == .preview }
     var name: String {
         switch self {
         case .liquify: say("液化", "Liquify")
-        case .preview: say("调色实时预览", "Live colour adjustment")
-        case .spacing: say("细腻档（3%）", "3% dab spacing")
-        case .picker: say("取色器", "Colour picker")
+        case .preview: say("调色预览", "Live colour")
+        case .spacing: say("慢笔加速", "Slow brush")
+        case .picker: say("取色器", "Picker")
+        }
+    }
+}
+
+extension Feature {
+    var symbol: String {
+        switch self {
+        case .liquify: "hurricane"
+        case .preview: "slider.horizontal.3"
+        case .spacing: "circle.dotted"
+        case .picker: "eyedropper.halffull"
+        }
+    }
+
+    var purpose: String {
+        switch self {
+        case .liquify: say("液化工具更快，效果不变", "Faster Liquify, same result")
+        case .preview: say("调色相、曲线时，画面实时变化", "See hue and curve changes as you drag")
+        case .spacing: say("让特别慢的笔刷更快，比如粗糙墨笔\n数字越大越快，笔触会略有变化", "Speeds up very slow brushes, such as rough ink\nHigher is faster, but strokes change a little")
+        case .picker: say("换颜色，不改明暗", "Change the colour, keep the light")
         }
     }
 }
@@ -65,6 +83,9 @@ struct Settings {
 
     var isEnabled: Bool { store.object(forKey: "enabled") as? Bool ?? true }
     var shortcut: Shortcut? { Shortcut(stored: store.dictionary(forKey: "shortcut")) }
+    static let spacingSteps = 1...10  // in the plug-in, percent of the brush size
+    var spacingStep: Int { min(max(store.object(forKey: "spacingStep") as? Int ?? 3, Settings.spacingSteps.lowerBound), Settings.spacingSteps.upperBound) }
+    var pickedCSP: URL? { store.string(forKey: "csp").map { URL(fileURLWithPath: $0) } }
     var language: Language? { store.string(forKey: "language").flatMap(Language.init) }
     /// Process and build that reported in last.
     var active: (pid: Int32, build: String)? {
@@ -76,6 +97,8 @@ struct Settings {
 
     func set(enabled: Bool) { write(enabled, "enabled") }
     func set(_ feature: Feature, on: Bool) { write(on, feature.rawValue) }
+    func set(spacingStep: Int) { write(spacingStep, "spacingStep") }
+    func set(pickedCSP: URL) { write(pickedCSP.path, "csp") }
     func set(language: Language) { write(language.rawValue, "language") }
     func set(shortcut: Shortcut?) { write(shortcut?.stored, "shortcut") }
 

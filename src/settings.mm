@@ -7,6 +7,7 @@
 #include "hooks.h"
 #include "hud.h"
 #include "language.h"
+#include "spacing.h"
 
 namespace turbo {
 
@@ -27,6 +28,7 @@ constexpr NSEventModifierFlags kModifiers =
     NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl | NSEventModifierFlagShift;
 
 void (*g_apply)(bool, uint32_t) = nullptr;
+bool g_active = false;  // CSP's code has been redirected at least once
 
 bool isOn(NSString* key, bool otherwise) {
     id value = [settingsStore() objectForKey:key];
@@ -40,7 +42,15 @@ uint32_t features() {
            (isOn(@"picker", false) ? kPicker : 0);
 }
 
-void apply() { g_apply(enabled(), features()); }
+int spacingStep() {
+    id value = [settingsStore() objectForKey:@"spacingStep"];
+    return [value isKindOfClass:NSNumber.class] ? [value intValue] : 3;
+}
+
+void apply() {
+    setSpacing(spacingStep());
+    g_apply(enabled(), features());
+}
 
 // Read while loading: an update can replace the files on disk while this copy keeps running.
 NSString* loadedBuild() {
@@ -66,7 +76,25 @@ void toggle() {
     [settingsStore() setBool:on forKey:@"enabled"];
     apply();
     notify_post(kChanged);
-    showHud(on ? say(@"加速 开", @"Acceleration on") : say(@"加速 关", @"Acceleration off"));
+    showHud(on ? say(@"加速中", @"Acceleration on") : say(@"已暂停", @"Acceleration paused"));
+}
+
+void greet() {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
+        if (enabled()) showHud(say(@"加速中", @"Acceleration on"), 1.8);
+    });
+}
+
+// Once per start, as soon as CSP's own window is there. Says nothing while paused.
+void greetWhenOpen() {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (NSApp.mainWindow) return greet();
+        static id observer = nil;
+        observer = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidBecomeMainNotification object:nil queue:nil usingBlock:^(NSNotification*) {
+            [NSNotificationCenter.defaultCenter removeObserver:observer];
+            greet();
+        }];
+    });
 }
 
 }  // namespace
@@ -85,6 +113,7 @@ void watchSettings(void (*use)(bool, uint32_t)) {
         }];
     });
     apply();
+    if (g_active) greetWhenOpen();
 }
 
 void turnOff(const char* key) {
@@ -96,6 +125,7 @@ void turnOff(const char* key) {
 void announceActive() {
     [settingsStore() setObject:@{@"pid" : @(getpid()), @"build" : loadedBuild()} forKey:@"active"];
     notify_post(kChanged);
+    g_active = true;
 }
 
 }  // namespace turbo

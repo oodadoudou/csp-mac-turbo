@@ -7,6 +7,7 @@ struct Plugin {
     let url: URL
     let build: String
     let cspBuild: UUID?  // absent before 0.2
+    let cspVersion: String?
 
     static let embedded: Plugin? = Bundle.main.url(forResource: "CSPMacTurbo", withExtension: "bundle").flatMap(Plugin.init)
 
@@ -16,6 +17,7 @@ struct Plugin {
         self.url = url
         self.build = build
         cspBuild = (info["CSPBuild"] as? String).flatMap(UUID.init(uuidString:))
+        cspVersion = info["CSPVersion"] as? String
     }
 }
 
@@ -42,11 +44,32 @@ struct Host: Identifiable, Equatable {
         installedBuild = Plugin(url: plugin)?.build
     }
 
-    static func all(supportedBuild: UUID?) -> [Host] {
-        NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleID)
+    /// CSP as macOS knows it, else as found in the Applications folders, and the one picked by hand.
+    static func all(supportedBuild: UUID?, picked: URL?) -> [Host] {
+        let known = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleID) + [picked].compactMap { $0 }.filter(isCSP)
+        let folders = FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
+        let found = known.isEmpty ? folders.flatMap { search($0) } : known
+        return Set(found.map { $0.resolvingSymlinksInPath().standardizedFileURL })
             .filter { !$0.path.contains("/.Trash/") }
             .compactMap { Host(url: $0, supportedBuild: supportedBuild) }
             .sorted { $0.id < $1.id }
+    }
+
+    /// People may pick CSP itself, the CLIP STUDIO launcher next to it, or the folder that holds both.
+    static func near(_ choice: URL) -> URL? {
+        if isCSP(choice) { return choice }
+        return search(choice.pathExtension == "app" ? choice.deletingLastPathComponent() : choice).first
+    }
+
+    private static func isCSP(_ url: URL) -> Bool { Bundle(url: url)?.bundleIdentifier == bundleID }
+
+    private static func search(_ folder: URL, depth: Int = 3) -> [URL] {
+        let entries = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
+        return entries.flatMap { entry -> [URL] in
+            if entry.pathExtension == "app" { return isCSP(entry) ? [entry] : [] }
+            let isFolder = (try? entry.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+            return isFolder && depth > 1 ? search(entry, depth: depth - 1) : []
+        }
     }
 
     /// The new copy is complete before it takes the place of the old one.

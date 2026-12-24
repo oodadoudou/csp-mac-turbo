@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var model: Model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -9,6 +10,19 @@ struct ContentView: View {
             if !model.hosts.isEmpty {
                 Theme.frame.frame(height: 8)
                 Palette(title: "CLIP STUDIO PAINT", symbol: "paintbrush.pointed") { installations }
+            }
+            if let failure = model.failure {
+                Divider()
+                Text(failure)
+                    .foregroundStyle(Theme.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Theme.margin)
+                    .background(Theme.panel)
+            }
+            if let update = model.update {
+                Divider()
+                UpdateRow(update: update)
             }
         }
         .font(.system(size: 13))
@@ -28,40 +42,72 @@ struct ContentView: View {
         HStack(spacing: 12) {
             Toggle(say("加速", "Acceleration"), isOn: Binding(get: { model.isEnabled }, set: model.set(enabled:)))
                 .toggleStyle(LatchStyle(symbol: "power"))
-                .help(model.isEnabled ? say("暂停", "Pause") : say("继续", "Resume"))
+                .help(model.isEnabled ? say("暂停加速", "Pause") : say("继续加速", "Resume"))
                 .accessibilityLabel(say("加速", "Acceleration"))
                 .disabled(!isInstalled)
-            Text(model.status.text).font(.system(size: 14, weight: .medium))
+            Text(model.status.text).font(.system(size: 14, weight: .medium)).fixedSize()
             Spacer(minLength: 0)
+            if let step = model.status.next {
+                Button(step.name) { model.take(step) }.buttonStyle(TextButton(isActive: true)).fixedSize().help(step.purpose)
+            }
         }
         .padding(Theme.margin)
-        ForEach(Feature.speed, content: row).disabled(!model.isEnabled || !isInstalled)
-        row(.picker).disabled(!isInstalled)
+        HStack(spacing: 6) { ForEach(Feature.allCases, content: tile) }
+            .padding(.horizontal, Theme.margin)
+            .padding(.bottom, Theme.margin)
+        spacingRow
         Divider()
-        HStack {
-            Text(say("快捷键", "Shortcut"))
-            Spacer()
+        HStack(spacing: 10) {
+            Text(say("暂停快捷键", "Pause key"))
             ShortcutField(shortcut: model.shortcut, change: model.set(shortcut:))
+                .help(say("在 CSP 里按一下，暂停或继续", "Press it in CSP to pause or resume"))
+            Spacer(minLength: 0)
+            Button(action: { model.set(language: model.language.other) }) {
+                HStack(spacing: 6) {
+                    Image(systemName: "globe").font(.system(size: 12))
+                    Text(model.language.name)
+                }
+                .fixedSize()
+            }
+            .buttonStyle(TextButton())
+            .help(say("切换到英文", "Switch to Chinese"))
+            .accessibilityLabel(say("语言", "Language"))
+            .accessibilityValue(model.language.name)
         }
         .padding(.horizontal, Theme.margin)
-        .frame(height: 40)
-        Divider()
-        HStack {
-            Text(say("语言", "Language"))
-            Spacer()
-            Button(action: { model.set(language: model.language.other) }) { Text(model.language.name).frame(minWidth: 68) }
-                .buttonStyle(TextButton())
-                .accessibilityLabel(say("语言", "Language"))
-                .accessibilityValue(model.language.name)
-        }
-        .padding(.horizontal, Theme.margin)
-        .frame(height: 40)
+        .frame(height: 44)
     }
 
-    @ViewBuilder private func row(_ feature: Feature) -> some View {
-        Divider()
+    /// Folds out of the tiles, so the rest of the panel slides instead of jumping.
+    private var spacingRow: some View {
+        let isShown = model.features.contains(.spacing)
+        return VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 12) {
+                Text(Feature.spacing.name)
+                StepSlider(name: Feature.spacing.name, value: model.spacingStep, range: Settings.spacingSteps, change: model.set(spacingStep:))
+            }
+            .padding(.horizontal, Theme.margin)
+            .frame(height: 40)
+            .contentShape(Rectangle())
+            .help(Feature.spacing.purpose)
+        }
+        .opacity(isAvailable(.spacing) ? 1 : 0.4)
+        .disabled(!isShown || !isAvailable(.spacing))
+        .frame(height: isShown ? 41 : 0, alignment: .top)
+        .clipped()
+        .allowsHitTesting(isShown)
+        .accessibilityHidden(!isShown)
+        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 1), value: isShown)
+    }
+
+    private func isAvailable(_ feature: Feature) -> Bool { isInstalled && (model.isEnabled || feature == .picker) }
+
+    private func tile(_ feature: Feature) -> some View {
         Toggle(feature.name, isOn: Binding(get: { model.features.contains(feature) }, set: { model.set(feature, on: $0) }))
-            .toggleStyle(CheckRow())
+            .toggleStyle(TileStyle(symbol: feature.symbol))
+            .help(feature.purpose)
+            .disabled(!isAvailable(feature))
     }
 
     @ViewBuilder private var installations: some View {
@@ -69,14 +115,28 @@ struct ContentView: View {
             HostRow(host: host, model: model)
             if host != model.hosts.last { Divider() }
         }
-        if let failure = model.failure {
-            Divider()
-            Text(failure)
-                .foregroundStyle(Theme.warning)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Theme.margin)
+    }
+}
+
+private struct UpdateRow: View {
+    let update: Update
+
+    var body: some View {
+        HStack(spacing: 8) {
+            switch update {
+            case .installing(let release):
+                Text(say("正在更新到 \(release.version)", "Updating to \(release.version)"))
+                Spacer(minLength: 8)
+                ProgressView().controlSize(.small)
+            case .manual(let release):
+                Text(say("新版 \(release.version) 没装上", "\(release.version) was not installed")).lineLimit(1)
+                Spacer(minLength: 8)
+                Button(say("下载", "Download")) { NSWorkspace.shared.open(release.installer) }.buttonStyle(TextButton())
+            }
         }
+        .padding(.horizontal, Theme.margin)
+        .frame(height: 44)
+        .background(Theme.panel)
     }
 }
 
@@ -97,7 +157,7 @@ private struct HostRow: View {
 
     @ViewBuilder private var actions: some View {
         if !host.isInstalled {
-            Button(say("安装", "Install")) { model.install(host) }.buttonStyle(TextButton()).disabled(!host.isSupported)
+            if model.hosts.count > 1 { Button(say("安装", "Install")) { model.install(host) }.buttonStyle(TextButton()).disabled(!host.isSupported) }
         } else {
             if model.needsUpdate(host) {
                 Button(say("更新", "Update")) { model.install(host) }.buttonStyle(TextButton())

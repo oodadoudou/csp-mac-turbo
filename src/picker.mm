@@ -131,6 +131,11 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     _panel.title = say(@"取色器", @"Picker");
     NSArray<NSString*>* names = @[ say(@"明度", @"Light"), say(@"彩度", @"Chroma"), say(@"色相", @"Hue"), say(@"混合", @"Mix") ];
     for (int row = 0; row < kRows; ++row) _names[row].stringValue = _tracks[row].accessibilityLabel = names[row];
+    NSArray<NSString*>* purposes = @[
+        say(@"更亮或更暗", @"Lighter or darker"), say(@"更鲜艳或更灰", @"More vivid or greyer"),
+        say(@"换颜色，明暗不变", @"Another hue, same light"), say(@"主色和副色之间", @"Between main and sub colour")
+    ];
+    for (int row = 0; row < kRows; ++row) _names[row].toolTip = _tracks[row].toolTip = purposes[row];
     [self applyPin];
     [self applySize];
 }

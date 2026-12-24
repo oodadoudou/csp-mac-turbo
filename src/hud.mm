@@ -5,7 +5,7 @@
 namespace turbo {
 namespace {
 
-constexpr NSTimeInterval kVisible = 0.9, kFade = 0.2;
+constexpr NSTimeInterval kFade = 0.2;
 constexpr CGFloat kHeight = 36, kPadding = 18, kRadius = 3, kFromTop = 96;
 
 NSPanel* makePanel() {
@@ -32,7 +32,7 @@ NSPanel* makePanel() {
 
 }  // namespace
 
-void showHud(NSString* text) {
+void showHud(NSString* text, NSTimeInterval seconds) {
     static NSPanel* panel = makePanel();
     static NSUInteger shown = 0;
     NSTextField* label = panel.contentView.subviews.firstObject;
@@ -46,7 +46,7 @@ void showHud(NSString* text) {
     panel.alphaValue = 1;
     [panel orderFrontRegardless];
     const NSUInteger mine = ++shown;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(kVisible * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (mine != shown) return;
         [NSAnimationContext runAnimationGroup:^(NSAnimationContext* context) {
             context.duration = kFade;

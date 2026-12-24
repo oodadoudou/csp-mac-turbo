@@ -28,44 +28,6 @@ struct Divider: View {
     var body: some View { Theme.line.frame(height: 1) }
 }
 
-/// The whole row switches, like the lists in CSP.
-struct CheckRow: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .opacity(configuration.isOn ? 1 : 0)
-                    .frame(width: 16, height: 16)
-                    .box(Theme.control)
-                configuration.label
-                Spacer(minLength: 0)
-            }
-        }
-        .buttonStyle(RowStyle())
-    }
-}
-
-private struct RowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Cell(configuration: configuration) }
-
-    struct Cell: View {
-        let configuration: Configuration
-        @Environment(\.isEnabled) private var isEnabled
-        @State private var isHovered = false
-
-        var body: some View {
-            configuration.label
-                .opacity(isEnabled ? 1 : 0.4)
-                .padding(.horizontal, Theme.margin)
-                .frame(height: Theme.rowHeight)
-                .background(configuration.isPressed ? Theme.pressed : isHovered && isEnabled ? Theme.hover : .clear)
-                .contentShape(Rectangle())
-                .onHover { isHovered = $0 }
-        }
-    }
-}
-
 /// Stays pressed in steel blue while on, like the tool in use.
 struct LatchStyle: ToggleStyle {
     let symbol: String
@@ -75,6 +37,25 @@ struct LatchStyle: ToggleStyle {
             Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(width: 40, height: 40).contentShape(Rectangle())
         }
         .buttonStyle(CellStyle(isSelected: configuration.isOn, edge: Theme.edge))
+    }
+}
+
+/// A picture over its name, pressed in while on.
+struct TileStyle: ToggleStyle {
+    let symbol: String
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            VStack(spacing: 7) {
+                Image(systemName: symbol).font(.system(size: 20)).frame(height: 24).accessibilityHidden(true)
+                configuration.label.font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 4)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CellStyle(isSelected: configuration.isOn, edge: Theme.edge))
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
     }
 }
 
@@ -110,21 +91,37 @@ private struct CellStyle: ButtonStyle {
         }
 
         private var fill: Color {
+            if isSelected && isEnabled { return configuration.isPressed ? Theme.selectedPressed : isHovered ? Theme.selectedHover : Theme.selected }
             if configuration.isPressed { return Theme.pressed }
-            if isSelected && isEnabled { return Theme.selected }
             return isHovered && isEnabled ? Theme.hover : .clear
         }
     }
 }
 
 struct TextButton: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
+    var isActive = false
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, 14)
-            .frame(height: 24)
-            .box(configuration.isPressed ? Theme.pressed : Theme.control)
-            .opacity(isEnabled ? 1 : 0.4)
+    func makeBody(configuration: Configuration) -> some View { Cell(configuration: configuration, isActive: isActive) }
+
+    struct Cell: View {
+        let configuration: Configuration
+        let isActive: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .padding(.horizontal, 14)
+                .frame(height: 24)
+                .box(fill, edge: isActive ? Theme.selectedEdge : Theme.edge)
+                .contentShape(Rectangle())
+                .opacity(isEnabled ? 1 : 0.4)
+                .onHover { isHovered = $0 }
+        }
+
+        private var fill: Color {
+            if isActive { return configuration.isPressed ? Theme.selectedPressed : isHovered && isEnabled ? Theme.selectedHover : Theme.selected }
+            return configuration.isPressed ? Theme.pressed : isHovered && isEnabled ? Theme.controlHover : Theme.control
+        }
     }
 }

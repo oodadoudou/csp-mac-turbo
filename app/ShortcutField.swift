@@ -13,14 +13,10 @@ struct ShortcutField: View {
         Button(action: { isRecording ? stop() : record() }) {
             Text(isRecording ? say("按键…", "Press keys…") : shortcut?.text ?? say("无", "None"))
                 .foregroundStyle(shortcut == nil && !isRecording ? Theme.dim : Theme.text)
-                .frame(minWidth: 76)
-                .padding(.horizontal, 10)
-                .frame(height: 24)
-                .box(isRecording ? Theme.selected : Theme.control, edge: isRecording ? Theme.selectedEdge : Theme.edge)
-                .contentShape(Rectangle())
+                .frame(minWidth: 62)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(say("快捷键", "Shortcut"))
+        .buttonStyle(TextButton(isActive: isRecording))
+        .accessibilityLabel(say("暂停快捷键", "Pause key"))
         .accessibilityValue(shortcut?.text ?? say("无", "None"))
         .onDisappear(perform: stop)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
