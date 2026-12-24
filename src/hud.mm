@@ -6,7 +6,7 @@ namespace turbo {
 namespace {
 
 constexpr NSTimeInterval kVisible = 0.9, kFade = 0.2;
-constexpr CGFloat kHeight = 36, kPadding = 18, kRadius = 8, kFromTop = 96;
+constexpr CGFloat kHeight = 36, kPadding = 18, kRadius = 3, kFromTop = 96;
 
 NSPanel* makePanel() {
     NSPanel* panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 100, kHeight)
@@ -20,7 +20,9 @@ NSPanel* makePanel() {
     panel.level = NSStatusWindowLevel;
     panel.contentView.wantsLayer = YES;
     panel.contentView.layer.cornerRadius = kRadius;
-    panel.contentView.layer.backgroundColor = [NSColor colorWithWhite:0.16 alpha:0.94].CGColor;
+    panel.contentView.layer.backgroundColor = [NSColor colorWithWhite:0.25 alpha:1].CGColor;
+    panel.contentView.layer.borderWidth = 1;
+    panel.contentView.layer.borderColor = [NSColor colorWithWhite:0.44 alpha:1].CGColor;
     NSTextField* label = [NSTextField labelWithString:@""];
     label.font = [NSFont systemFontOfSize:14 weight:NSFontWeightMedium];
     label.textColor = [NSColor colorWithWhite:0.95 alpha:1];

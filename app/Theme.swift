@@ -1,17 +1,24 @@
 import SwiftUI
 
+/// Greys, edges and the steel blue of CLIP STUDIO PAINT's own palettes, dark and light.
 enum Theme {
-    static let window = shade(light: 0xF4F3F0, dark: 0x1F1E1D)
-    static let card = shade(light: 0xFCFBFA, dark: 0x2A2927)
-    static let field = shade(light: 0xF1F0ED, dark: 0x343331)
-    static let line = shade(light: 0xDEDCD7, dark: 0x42403D)
-    static let text = shade(light: 0x33312E, dark: 0xE8E6E2)
-    static let dim = shade(light: 0x7C7872, dark: 0x9E9A93)
-    static let accent = shade(light: 0x4F7F84, dark: 0x7FAFB3)
-    static let warning = shade(light: 0xA8503F, dark: 0xDB8B7A)
+    static let frame = shade(light: 0xD4D4D4, dark: 0x383838)  // title bar, behind the tabs
+    static let strip = shade(light: 0xEDEDED, dark: 0x4D4D4D)  // tab in front and command bar
+    static let panel = shade(light: 0xE2E2E2, dark: 0x404040)
+    static let control = shade(light: 0xF7F7F7, dark: 0x585858)
+    static let pressed = shade(light: 0xCFCFCF, dark: 0x343434)
+    static let hover = shade(light: 0xEAEAEA, dark: 0x494949)
+    static let edge = shade(light: 0xA6A6A6, dark: 0x707070)
+    static let line = shade(light: 0xBEBEBE, dark: 0x2A2A2A)
+    static let text = shade(light: 0x2E2E2E, dark: 0xE4E4E4)
+    static let dim = shade(light: 0x636363, dark: 0xADADAD)
+    static let selected = shade(light: 0xA9B7D6, dark: 0x606B83)
+    static let selectedEdge = shade(light: 0x7387B5, dark: 0x8D9BBB)
+    static let warning = shade(light: 0x9B3A2C, dark: 0xF0A193)
 
-    static let cardRadius: CGFloat = 10
-    static let fieldRadius: CGFloat = 6
+    static let radius: CGFloat = 3
+    static let rowHeight: CGFloat = 32
+    static let margin: CGFloat = 10
 
     private static func shade(light: UInt32, dark: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(dark) : color(light) })
@@ -22,53 +29,9 @@ enum Theme {
     }
 }
 
-struct Card<Content: View>: View {
-    @ViewBuilder let content: Content
-    var body: some View {
-        VStack(spacing: 14) { content }
-            .padding(16)
-            .frame(maxWidth: .infinity)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-    }
-}
-
-struct IconButton: View {
-    let symbol: String
-    let name: String
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .medium))
-                .frame(width: 32, height: 32)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressable(isHovered: isHovered))
-        .onHover { isHovered = $0 }
-        .help(name)
-        .accessibilityLabel(name)
-    }
-}
-
-private struct Pressable: ButtonStyle {
-    let isHovered: Bool
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(isHovered ? Theme.text : Theme.dim)
-            .background(configuration.isPressed ? Theme.line : isHovered ? Theme.field : .clear, in: RoundedRectangle(cornerRadius: Theme.fieldRadius))
-    }
-}
-
-struct TextButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(Theme.accent)
-            .padding(.horizontal, 14)
-            .frame(height: 30)
-            .background(configuration.isPressed ? Theme.line : Theme.field, in: RoundedRectangle(cornerRadius: Theme.fieldRadius))
-            .overlay(RoundedRectangle(cornerRadius: Theme.fieldRadius).strokeBorder(Theme.line))
+extension View {
+    func box(_ fill: Color, edge: Color = Theme.edge) -> some View {
+        background(fill, in: RoundedRectangle(cornerRadius: Theme.radius))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius).strokeBorder(edge))
     }
 }

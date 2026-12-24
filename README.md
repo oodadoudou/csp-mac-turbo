@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme/screenshots/panel.webp" width="440" alt="CSP Mac Turbo control panel">
+  <img src="assets/readme/screenshots/panel.webp" width="320" alt="CSP Mac Turbo control panel">
 </p>
 
 > [!IMPORTANT]

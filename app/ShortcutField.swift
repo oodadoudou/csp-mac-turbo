@@ -12,13 +12,11 @@ struct ShortcutField: View {
     var body: some View {
         Button(action: { isRecording ? stop() : record() }) {
             Text(isRecording ? "按键…" : shortcut?.text ?? "无")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(isRecording || shortcut == nil ? Theme.dim : Theme.text)
-                .frame(minWidth: 84)
+                .foregroundStyle(shortcut == nil && !isRecording ? Theme.dim : Theme.text)
+                .frame(minWidth: 76)
                 .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: Theme.fieldRadius))
-                .overlay(RoundedRectangle(cornerRadius: Theme.fieldRadius).strokeBorder(isRecording ? Theme.accent : Theme.line))
+                .frame(height: 24)
+                .box(isRecording ? Theme.selected : Theme.control, edge: isRecording ? Theme.selectedEdge : Theme.edge)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
