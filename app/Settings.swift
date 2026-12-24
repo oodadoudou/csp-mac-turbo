@@ -42,15 +42,18 @@ struct Shortcut: Equatable {
 
 /// Parts that can be switched on their own; the raw value is the key the plug-in reads.
 enum Feature: String, CaseIterable, Identifiable {
-    case liquify, preview, spacing
+    case liquify, preview, spacing, picker
+
+    static let speed: [Feature] = [.liquify, .preview, .spacing]
 
     var id: String { rawValue }
-    var isOnByDefault: Bool { self != .spacing }
+    var isOnByDefault: Bool { self == .liquify || self == .preview }
     var name: String {
         switch self {
         case .liquify: "液化"
         case .preview: "调色实时预览"
         case .spacing: "细腻档（3%）"
+        case .picker: "取色器"
         }
     }
 }

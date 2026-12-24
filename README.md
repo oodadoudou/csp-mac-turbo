@@ -9,6 +9,7 @@
 
 <p align="center">
   <img src="assets/readme/screenshots/panel.webp" width="320" alt="CSP Mac Turbo control panel">
+  <img src="assets/readme/screenshots/picker.webp" width="264" alt="Colour picker">
 </p>
 
 > [!IMPORTANT]
@@ -21,8 +22,9 @@
 - **Large brushes without the lag** — round, image-tip, dual, colour-mixing, thick-paint and ink brushes use all performance cores instead of two threads.
 - **Faster liquify** — each step takes about a quarter of the time.
 - **Live colour adjustment** — the picture follows while you drag hue, levels and curves.
+- **Colour picker** — a small window over the canvas that shows every colour of the same lightness, so hue can change while light and shade stay. It follows CSP's colour and sets it directly, and can be pinned, shrunk or expanded.
 - **3 % spacing step** — an optional setting for brushes with very dense dabs. It changes strokes slightly, so it is off by default.
-- **Control panel** — pause and resume at once, set a shortcut, install, update or remove the plug-in, and export a log. The panel is in Chinese.
+- **Control panel** — pause and resume at once, set a shortcut, open CSP, install, update or remove the plug-in, and export a log. The panel is in Chinese.
 
 | 4000×4000 canvas, M2 Pro | CSP alone | With CSP Mac Turbo |
 | ------------------------ | --------- | ------------------ |

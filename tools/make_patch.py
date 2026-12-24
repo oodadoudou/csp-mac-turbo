@@ -62,7 +62,8 @@ def main():
     image = arm64_slice(pathlib.Path(binary).read_bytes())
     rows = [l.split() for l in pathlib.Path(targets).read_text().splitlines() if l.strip() and l[0] != "#"]
     settings = dict(r for r in rows if r[0] in ("uuid", "slots"))
-    hooks = [(n, int(a, 16)) for n, a in rows if n not in ("uuid", "slots")]
+    used = [(r[1], int(r[2], 16)) for r in rows if r[0] == "use"]
+    hooks = [(r[0], int(r[1], 16)) for r in rows if r[0] not in ("uuid", "slots", "use")]
     slots = int(settings["slots"], 16)
 
     found = next((str(uuid.UUID(bytes=c[8:24])).upper() for k, c in load_commands(image) if k == 0x1B), None)
@@ -101,7 +102,7 @@ def main():
              "constexpr Page kPages[] = {" + ", ".join(f"{{{p:#x}, turbo_page_{p:x}}}" for p in pages) + "};",
              "constexpr Entry kEntries[] = {"]
     head += [f'    {{"{n}", {a:#x}, {{{", ".join(str(b) for b in relocated[i])}}}, turbo_tramp_{n}}},' for i, (n, a) in enumerate(hooks)]
-    head += ["};", "}  // namespace turbo::gen"]
+    head += ["};", "constexpr Used kUsed[] = {" + ", ".join(f'{{"{n}", {a:#x}}}' for n, a in used) + "};", "}  // namespace turbo::gen"]
     (out / "hooks_gen.h").write_text("\n".join(head) + "\n")
 
 

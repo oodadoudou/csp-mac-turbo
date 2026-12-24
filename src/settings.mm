@@ -8,29 +8,30 @@
 #include "hud.h"
 
 namespace turbo {
+
+NSUserDefaults* settingsStore() {
+    static NSUserDefaults* store = [[NSUserDefaults alloc] initWithSuiteName:@"local.csp-mac-turbo"];
+    return store;
+}
+
 namespace {
 
-NSString* const kDomain = @"local.csp-mac-turbo";
 constexpr char kChanged[] = "local.csp-mac-turbo.changed";
 constexpr NSEventModifierFlags kModifiers =
     NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl | NSEventModifierFlagShift;
 
 void (*g_apply)(bool, uint32_t) = nullptr;
 
-NSUserDefaults* defaults() {
-    static NSUserDefaults* store = [[NSUserDefaults alloc] initWithSuiteName:kDomain];
-    return store;
-}
-
 bool isOn(NSString* key, bool otherwise) {
-    id value = [defaults() objectForKey:key];
+    id value = [settingsStore() objectForKey:key];
     return [value isKindOfClass:NSNumber.class] ? [value boolValue] : otherwise;
 }
 
 bool enabled() { return isOn(@"enabled", true); }
 
 uint32_t features() {
-    return kBrushes | (isOn(@"liquify", true) ? kLiquify : 0) | (isOn(@"preview", true) ? kPreview : 0) | (isOn(@"spacing", false) ? kSpacing : 0);
+    return kBrushes | (isOn(@"liquify", true) ? kLiquify : 0) | (isOn(@"preview", true) ? kPreview : 0) | (isOn(@"spacing", false) ? kSpacing : 0) |
+           (isOn(@"picker", false) ? kPicker : 0);
 }
 
 void apply() { g_apply(enabled(), features()); }
@@ -48,7 +49,7 @@ NSString* loadedBuild() {
 }
 
 bool isShortcut(NSEvent* event) {
-    NSDictionary* wanted = [defaults() dictionaryForKey:@"shortcut"];
+    NSDictionary* wanted = [settingsStore() dictionaryForKey:@"shortcut"];
     NSNumber *code = wanted[@"code"], *flags = wanted[@"flags"];
     if (![code isKindOfClass:NSNumber.class] || ![flags isKindOfClass:NSNumber.class]) return false;
     return event.keyCode == code.intValue && (event.modifierFlags & kModifiers) == (flags.unsignedLongValue & kModifiers);
@@ -56,7 +57,7 @@ bool isShortcut(NSEvent* event) {
 
 void toggle() {
     const bool on = !enabled();
-    [defaults() setBool:on forKey:@"enabled"];
+    [settingsStore() setBool:on forKey:@"enabled"];
     apply();
     notify_post(kChanged);
     showHud(on ? @"加速 开" : @"加速 关");
@@ -80,8 +81,14 @@ void watchSettings(void (*use)(bool, uint32_t)) {
     apply();
 }
 
+void turnOff(const char* key) {
+    [settingsStore() setBool:NO forKey:@(key)];
+    apply();
+    notify_post(kChanged);
+}
+
 void announceActive() {
-    [defaults() setObject:@{@"pid" : @(getpid()), @"build" : loadedBuild()} forKey:@"active"];
+    [settingsStore() setObject:@{@"pid" : @(getpid()), @"build" : loadedBuild()} forKey:@"active"];
     notify_post(kChanged);
 }
 

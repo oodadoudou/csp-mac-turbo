@@ -72,6 +72,14 @@ final class Model: ObservableObject {
 
     func uninstall(_ host: Host) { attempt("卸载失败") { try host.uninstall() } }
 
+    /// Starts CSP, or brings it to the front when it is already running.
+    func open(_ host: Host) {
+        NSWorkspace.shared.openApplication(at: host.url, configuration: .init()) { [weak self] _, error in
+            guard let error else { return }
+            Task { @MainActor in self?.failure = "打不开 CSP：\(error.localizedDescription)" }
+        }
+    }
+
     func exportLog() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "CSP Mac Turbo.log"

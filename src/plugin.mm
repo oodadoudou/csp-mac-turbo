@@ -13,6 +13,7 @@
 #include "liquify.h"
 #include "log.h"
 #include "paint.h"
+#include "picker.h"
 #include "preview.h"
 #include "settings.h"
 #include "spacing.h"
@@ -117,6 +118,7 @@ const mach_header_64* cspImage() { return reinterpret_cast<const mach_header_64*
 void set(bool on, uint32_t features) {
     static bool current = false;
     chooseFeatures(features);
+    showPicker(features & kPicker, cspImage());
     if (on == current || (on && !activate(cspImage()))) return;
     current = on;
     enableHooks(on);

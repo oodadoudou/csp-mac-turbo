@@ -12,6 +12,7 @@ clang++ "${flags[@]}" tools/oracle.cpp src/kernels.cpp src/pool.cpp src/log.cpp 
 clang++ "${flags[@]}" tools/oracle_tips.cpp src/tips.cpp src/texture.cpp -o "$tmp/oracle_tips" &
 clang++ "${flags[@]}" tools/oracle_paint.cpp src/paint.cpp src/edge.cpp src/texture.cpp src/pool.cpp src/log.cpp -o "$tmp/oracle_paint" &
 clang++ "${flags[@]}" -fobjc-arc tools/hook_host.mm -framework AppKit -o "$tmp/hook_host" &
+clang++ "${flags[@]}" tools/colour_test.cpp src/colour.cpp -o "$tmp/colour_test" &
 wait
 # side by side on separate cores; each prints when it is done
 status=0
@@ -20,6 +21,7 @@ run "$tmp/oracle" "$tmp/csp" & a=$!
 run "$tmp/oracle_tips" "$tmp/csp" & b=$!
 run "$tmp/oracle_paint" "$tmp/csp" & c=$!
 run "$tmp/hook_host" "$tmp/csp" "$PWD/build/CSPMacTurbo.bundle/Contents/MacOS/CSPMacTurbo" & d=$!
-for job in $a $b $c $d; do wait "$job" || status=1; done
-cat "$tmp"/{oracle,oracle_tips,oracle_paint,hook_host}.txt
+run "$tmp/colour_test" & e=$!
+for job in $a $b $c $d $e; do wait "$job" || status=1; done
+cat "$tmp"/{oracle,oracle_tips,oracle_paint,colour_test,hook_host}.txt
 exit $status

@@ -39,3 +39,10 @@ dabFlatRound 0x1024421b4
 dabTip 0x102443c18
 dabUprightTip 0x1024432f0
 placeDab 0x10244ee8c
+
+# Called or read, not redirected.
+use colourState 0x104c8e698
+use colourRead 0x103126138
+use colourWrite 0x100c7aef8
+use colourMayChange 0x100c469fc
+use dialogIsOpen 0x10214ba30

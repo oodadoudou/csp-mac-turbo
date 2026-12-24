@@ -1,0 +1,29 @@
+#pragma once
+#import <AppKit/AppKit.h>
+
+#include <functional>
+
+#include "colour.h"
+
+// The colours of one lightness. Grey is at the dot, stronger colours lie further out.
+@interface CSPMTColourPlane : NSView {
+@public
+    turbo::Tone tone;  // drawn at the ring; its lightness decides the picture
+    std::function<void(double chroma, double hue)> onPick;
+}
+@end
+
+// A slider whose track shows the colour each position gives.
+@interface CSPMTColourTrack : NSView {
+@public
+    double position;  // 0..1, negative when nothing is chosen
+    bool showsGrey;   // adds the grey of the same lightness below
+    std::function<turbo::Rgb(double)> colourAt;
+    std::function<void(double)> onPick;
+}
+@end
+
+namespace turbo::look {
+NSColor* panel(NSView* view);
+NSColor* text(NSView* view);
+}  // namespace turbo::look

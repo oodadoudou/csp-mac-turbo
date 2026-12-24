@@ -34,12 +34,8 @@ struct ContentView: View {
             Spacer(minLength: 0)
         }
         .padding(Theme.margin)
-        ForEach(Feature.allCases) { feature in
-            Divider()
-            Toggle(feature.name, isOn: Binding(get: { model.features.contains(feature) }, set: { model.set(feature, on: $0) }))
-                .toggleStyle(CheckRow())
-        }
-        .disabled(!model.isEnabled || !isInstalled)
+        ForEach(Feature.speed, content: row).disabled(!model.isEnabled || !isInstalled)
+        row(.picker).disabled(!isInstalled)
         Divider()
         HStack {
             Text("快捷键")
@@ -48,6 +44,12 @@ struct ContentView: View {
         }
         .padding(.horizontal, Theme.margin)
         .frame(height: 40)
+    }
+
+    @ViewBuilder private func row(_ feature: Feature) -> some View {
+        Divider()
+        Toggle(feature.name, isOn: Binding(get: { model.features.contains(feature) }, set: { model.set(feature, on: $0) }))
+            .toggleStyle(CheckRow())
     }
 
     @ViewBuilder private var installations: some View {
@@ -89,6 +91,7 @@ private struct HostRow: View {
                 Button("更新") { model.install(host) }.buttonStyle(TextButton())
             }
             HStack(spacing: 2) {
+                IconButton(symbol: "arrow.up.forward.app", name: "打开 CSP") { model.open(host) }
                 if !model.needsUpdate(host) { IconButton(symbol: "arrow.clockwise", name: "重新安装") { model.install(host) } }
                 IconButton(symbol: "square.and.arrow.up", name: "导出日志", action: model.exportLog)
                 IconButton(symbol: "trash", name: "卸载") { model.uninstall(host) }

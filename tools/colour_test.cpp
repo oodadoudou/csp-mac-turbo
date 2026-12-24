@@ -1,0 +1,69 @@
+// Checks the colour picker's arithmetic. Usage: colour_test
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+#include "../src/colour.h"
+
+using namespace turbo;
+static int g_failures = 0;
+static void check(bool ok, const char* what, double value) { printf("%s  %s (%.4g)\n", ok ? "PASS" : "FAIL", what, value); g_failures += !ok; }
+static int byte(double v) { return int(std::lround(v * 255)); }
+
+int main() {
+    double back = 0, inside = 0, outside = -1;
+    for (int r = 0; r <= 255; r += 15)
+        for (int g = 0; g <= 255; g += 15)
+            for (int b = 0; b <= 255; b += 15) {
+                const Tone t = toTone({r / 255.0, g / 255.0, b / 255.0});
+                const Rgb c = toRgb(t);
+                back = std::max({back, std::fabs(c.r * 255 - r), std::fabs(c.g * 255 - g), std::fabs(c.b * 255 - b)});
+                if (t.light > 0.5 && t.light < 99.5) inside = std::max(inside, t.chroma - maxChroma(t.light, t.hue));
+                const Spot s = spotOf(t.chroma, t.hue);
+                outside = std::max({outside, -s.x, s.x - 1, -s.y, s.y - 1});
+            }
+    check(back < 0.5, "every colour survives the round trip, worst error in 8-bit steps", back);
+    check(inside < 0.002, "sRGB colours are inside the computed range", inside);
+    check(outside < 0, "every sRGB colour is on the plane", outside);
+
+    double drift = 0, turn = 0;
+    for (double light = 5; light < 100; light += 5)
+        for (int h = 0; h < 360; h += 5) {
+            const double hue = h * M_PI / 180, chroma = maxChroma(light, hue);
+            const Tone t = toTone(toRgb({light, chroma, hue}));
+            drift = std::max(drift, std::fabs(t.light - light));
+            turn = std::max(turn, std::fabs(std::remainder(t.hue - hue, 2 * M_PI)) * 180 / M_PI);
+        }
+    check(drift < 0.2, "strongest colours keep their lightness (one 8-bit grey step is 0.4)", drift);
+    check(turn < 1, "strongest colours keep their hue, degrees", turn);
+
+    const Tone red = toTone({1, 0, 0}), grey = toTone({0.4663, 0.4663, 0.4663});
+    check(std::fabs(red.light - 53.24) < 0.05, "L* of pure red", red.light);
+    check(std::fabs(grey.light - 50) < 0.05, "L* of mid grey", grey.light);
+    const Rgb half = mix({0, 0, 0}, {1, 1, 1}, 0.5);
+    check(std::fabs(half.r - half.b) < 1e-3, "black and white mix to a neutral grey", half.r - half.b);
+
+    constexpr int side = 488;
+    const Plane plane(side);
+    std::vector<uint8_t> image(side * side * 4);
+    int worst = 0;
+    double best = 1e9;
+    for (double light : {2.0, 20.0, 50.0, 80.0, 97.0}) {
+        const auto start = std::chrono::steady_clock::now();
+        plane.draw(light, image.data());
+        best = std::min(best, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+        for (int row = 3; row < side; row += 7)
+            for (int column = 3; column < side; column += 7) {
+                const Tone t = toneAt({(column + 0.5) / side, 1 - (row + 0.5) / side}, light);
+                if (t.chroma > maxChroma(light, t.hue)) continue;
+                const Rgb c = toRgb(t);
+                const uint8_t* p = &image[(row * side + column) * 4];
+                worst = std::max({worst, std::abs(p[0] - byte(c.r)), std::abs(p[1] - byte(c.g)), std::abs(p[2] - byte(c.b))});
+            }
+    }
+    check(worst <= 1, "the picture shows the colour that is picked, worst difference", worst);
+    check(best < 16, "one picture is drawn within a frame, ms", best);
+    return g_failures != 0;
+}

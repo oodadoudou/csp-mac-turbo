@@ -24,6 +24,10 @@ struct Entry {
     unsigned char original[12];
     const unsigned char* trampoline;
 };
+struct Used {
+    const char* name;
+    uint64_t address;
+};
 }  // namespace turbo::gen
 #include "hooks_gen.h"
 
@@ -101,6 +105,14 @@ bool mapPages(char* base) {
 }  // namespace
 
 bool openOwnFile() { return ownFile().fd >= 0; }
+
+void* used(const mach_header_64* image, const char* name) {
+    static const bool known = sameBuild(image);
+    if (!known) return nullptr;
+    for (const auto& u : gen::kUsed)
+        if (!strcmp(u.name, name)) return const_cast<char*>(reinterpret_cast<const char*>(image)) + (u.address - kBase);
+    return nullptr;
+}
 
 void* original(const char* name) {
     for (const auto& e : gen::kEntries)

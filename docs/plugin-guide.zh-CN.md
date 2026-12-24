@@ -92,6 +92,17 @@ CSP 画笔只有 2 个工作线程。要分给更多核，分的是活，不是�
 
 **停用**：面板的开关、快捷键或 `./switch.sh off`，立即生效，下次启动也保持关闭。彻底移除用面板的“卸载”。
 
+## 读写 CSP 的当前颜色
+
+地址写在 `targets.txt` 的 `use` 行，封装在 `src/csp_colour.cpp`。只能在主线程用。
+
+- `colourState` 是指向颜色状态的全局指针，CSP 启动完之前为空。偏移 `0x8` 是当前用哪个颜色：0 主色，1 副色，−1 透明色；颜色从 `0x10` 开始，每个占 `0x58`。
+- `colourRead` 读出三个 32 位分量，满值为 1，8 位值乘 `0x01010101` 得到。
+- `colourWrite` 改当前颜色并通知 CSP 的所有面板。透明色选中时会切回主色。
+- 写之前按 CSP 自己的伴侣模式检查：`colourMayChange` 允许，且没有打开的对话框（`dialogIsOpen`）。
+
+CSP 里的小窗用 `NSPanel`，加上 `NSWindowStyleMaskNonactivatingPanel` 和 `becomesKeyOnlyIfNeeded`，点它时画布仍然收得到快捷键。
+
 ## 开发流程
 
 1. `tools/oracle*.cpp`：把 CSP 的机器码映射进测试程序，新旧函数跑同样的随机输入，比较每个字节和耗时。

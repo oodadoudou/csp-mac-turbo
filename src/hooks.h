@@ -6,7 +6,7 @@ struct mach_header_64;
 namespace turbo {
 // Redirects CSP functions without touching its files: patched copies of the affected code pages, signed as part of
 // this bundle, are mapped over the originals in this process only.
-enum Feature : uint32_t { kBrushes = 1, kLiquify = 2, kPreview = 4, kSpacing = 8 };
+enum Feature : uint32_t { kBrushes = 1, kLiquify = 2, kPreview = 4, kSpacing = 8, kPicker = 16 };
 
 struct Replacement {
     const char* name;  // as in targets.txt
@@ -20,4 +20,5 @@ bool installHooks(const mach_header_64* image, const Replacement* list, int coun
 void enableHooks(bool on);       // switches between ours and CSP's code while running
 void chooseFeatures(uint32_t features);  // which replacements "on" stands for
 void* original(const char* name);  // callable copy of CSP's function
+void* used(const mach_header_64* image, const char* name);  // a "use" line of targets.txt; null in any other CSP build
 }  // namespace turbo
