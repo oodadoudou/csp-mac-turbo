@@ -54,7 +54,8 @@ struct Host: Identifiable, Equatable {
         let files = FileManager.default
         let staged = folder.appendingPathComponent(".\(Plugin.bundleName).\(UUID().uuidString)")
         defer { try? files.removeItem(at: staged) }
-        try files.copyItem(at: plugin.url, to: staged)
+        guard let executable = Bundle(url: url)?.executableURL else { throw LocalCode.Failure.cspUnreadable }
+        try LocalCode.complete(plugin.url, from: executable, to: staged)
         if files.fileExists(atPath: pluginURL.path) { try files.removeItem(at: pluginURL) }
         try files.moveItem(at: staged, to: pluginURL)
     }

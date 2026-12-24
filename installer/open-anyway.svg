@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1440" viewBox="0 0 1200 1440" font-family="Hiragino Sans GB">
+  <rect width="1200" height="1440" fill="#eeece7"/>
+  <text x="80" y="130" font-size="60" font-weight="bold" fill="#2b2927">第一次打开被拦住时</text>
+
+  <circle cx="112" cy="236" r="32" fill="#5f6684"/><text x="112" y="249" font-size="34" font-weight="bold" fill="#fff" text-anchor="middle">1</text>
+  <text x="168" y="249" font-size="38" fill="#2b2927">弹出提示，点「完成」</text>
+  <rect x="168" y="290" width="640" height="210" rx="20" fill="#fff" stroke="#d4d0c8" stroke-width="2"/>
+  <text x="208" y="360" font-size="30" font-weight="bold" fill="#2b2927">未打开“CSP Mac Turbo”</text>
+  <rect x="208" y="410" width="268" height="54" rx="10" fill="#e6e4df"/><text x="342" y="447" font-size="26" fill="#77726b" text-anchor="middle">移到废纸篓</text>
+  <rect x="500" y="410" width="268" height="54" rx="10" fill="#5f6684"/><text x="634" y="447" font-size="26" fill="#fff" text-anchor="middle">完成</text>
+
+  <circle cx="112" cy="616" r="32" fill="#5f6684"/><text x="112" y="629" font-size="34" font-weight="bold" fill="#fff" text-anchor="middle">2</text>
+  <text x="168" y="629" font-size="38" fill="#2b2927">点左上角苹果图标，打开「系统设置」</text>
+
+  <circle cx="112" cy="736" r="32" fill="#5f6684"/><text x="112" y="749" font-size="34" font-weight="bold" fill="#fff" text-anchor="middle">3</text>
+  <text x="168" y="749" font-size="38" fill="#2b2927">左边选「隐私与安全性」，拉到最下面</text>
+
+  <circle cx="112" cy="856" r="32" fill="#5f6684"/><text x="112" y="869" font-size="34" font-weight="bold" fill="#fff" text-anchor="middle">4</text>
+  <text x="168" y="869" font-size="38" fill="#2b2927">点「仍要打开」，输入开机密码</text>
+  <rect x="168" y="910" width="920" height="190" rx="20" fill="#fff" stroke="#d4d0c8" stroke-width="2"/>
+  <text x="208" y="974" font-size="28" font-weight="bold" fill="#2b2927">安全性</text>
+  <text x="208" y="1043" font-size="26" fill="#2b2927">已阻止“CSP Mac Turbo”以保护 Mac。</text>
+  <rect x="850" y="1004" width="198" height="58" rx="10" fill="#5f6684"/><text x="949" y="1043" font-size="26" fill="#fff" text-anchor="middle">仍要打开</text>
+
+  <circle cx="112" cy="1216" r="32" fill="#5f6684"/><text x="112" y="1229" font-size="34" font-weight="bold" fill="#fff" text-anchor="middle">5</text>
+  <text x="168" y="1229" font-size="38" fill="#2b2927">在打开的窗口里点「安装」</text>
+
+  <circle cx="112" cy="1336" r="32" fill="#5f6684"/><text x="112" y="1349" font-size="34" font-weight="bold" fill="#fff" text-anchor="middle">6</text>
+  <text x="168" y="1349" font-size="38" fill="#2b2927">把 CSP 关掉再打开，就能用了</text>
+</svg>

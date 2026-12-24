@@ -14,7 +14,7 @@
 </p>
 
 > [!IMPORTANT]
-> Unofficial and not supported by CELSYS. The built plug-in contains code taken from the copy of CLIP STUDIO PAINT on your Mac, so build it yourself and do not share the result.
+> Unofficial and not supported by CELSYS. Only tested on an M2 Pro with CLIP STUDIO PAINT 5.0.4. Once installed, the plug-in contains code from your own copy of CSP, so share the download, not the installed plug-in.
 
 ---
 
@@ -46,20 +46,21 @@ Most brushes up to about 100 px already take only 3–4 ms in CSP, so they feel 
 
 ### Installation
 
-There is no download; the plug-in has to be built on the Mac that uses it. You need CLIP STUDIO PAINT 5.0.4 and the Xcode command line tools (`xcode-select --install`).
+1. Download the `.dmg` file from [Releases](https://github.com/oodadoudou/csp-mac-turbo/releases/latest) and open it.
+2. Drag **CSP Mac Turbo** onto **Applications**, then open it from there.
+3. Press **Install**, then quit and reopen CSP.
 
-```bash
-git clone https://github.com/oodadoudou/csp-mac-turbo.git
-cd csp-mac-turbo
-./build_app.sh
-open "build/CSP Mac Turbo.app"
-```
+macOS stops the first launch because the app is not registered with Apple. Press **Done**, open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
 
-Press **Install** in the panel, then restart CSP. If CSP is not in `/Applications/CLIP STUDIO 1.5`, set `CSP_BINARY` to the path of its executable before building.
+To remove it, press the bin icon in the panel.
 
 ### Development
 
+Building needs CLIP STUDIO PAINT 5.0.4 and the Xcode command line tools (`xcode-select --install`). If CSP is not in `/Applications/CLIP STUDIO 1.5`, set `CSP_BINARY` to the path of its executable.
+
 ```bash
+./build_app.sh         # the panel with the plug-in inside
+./build_dmg.sh         # the installer; also needs rsvg-convert and uv
 tools/test.sh          # compares every replacement with CSP's own code
 ./build.sh dev         # adds a profiler and a stroke benchmark
 ./switch.sh off        # the main switch, from the command line; or: on

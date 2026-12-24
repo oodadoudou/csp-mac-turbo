@@ -14,7 +14,7 @@
 </p>
 
 > [!IMPORTANT]
-> 非官方插件，CELSYS 不提供支持。编译出的插件含有从你 Mac 上的 CLIP STUDIO PAINT 取出的代码，请自行编译，不要分享编译结果。
+> 非官方插件，CELSYS 不提供支持。只在 M2 Pro 和 CLIP STUDIO PAINT 5.0.4 上测过。装好的插件含有你自己那份 CSP 里的代码，想分享请发安装包，不要发装好的插件。
 
 ---
 
@@ -46,20 +46,21 @@
 
 ### 安装
 
-没有现成的安装包，要在使用它的 Mac 上自行编译。需要 CLIP STUDIO PAINT 5.0.4 和 Xcode 命令行工具（`xcode-select --install`）。
+1. 在[下载页](https://github.com/oodadoudou/csp-mac-turbo/releases/latest)下载 `.dmg` 文件，双击打开。
+2. 把 **CSP Mac Turbo** 拖到 **Applications**（应用程序），再从那里打开。
+3. 点**安装**，然后把 CSP 关掉再打开。
 
-```bash
-git clone https://github.com/oodadoudou/csp-mac-turbo.git
-cd csp-mac-turbo
-./build_app.sh
-open "build/CSP Mac Turbo.app"
-```
+不想用了，点面板里的垃圾桶图标就能卸载。
 
-在面板里点**安装**，然后重启 CSP。如果 CSP 不在 `/Applications/CLIP STUDIO 1.5`，编译前把 `CSP_BINARY` 设为它的可执行文件路径。
+<img src="assets/readme/screenshots/open-anyway.zh-CN.webp" width="480" alt="第一次打开被拦住时：点完成，打开系统设置的隐私与安全性，点仍要打开">
 
 ### 开发
 
+编译需要 CLIP STUDIO PAINT 5.0.4 和 Xcode 命令行工具（`xcode-select --install`）。如果 CSP 不在 `/Applications/CLIP STUDIO 1.5`，把 `CSP_BINARY` 设为它的可执行文件路径。
+
 ```bash
+./build_app.sh         # 带插件的面板
+./build_dmg.sh         # 安装包，另需 rsvg-convert 和 uv
 tools/test.sh          # 把每一处替换与 CSP 自己的代码对比
 ./build.sh dev         # 加入性能分析和笔触基准测试
 ./switch.sh off        # 命令行总开关；也可以用 on

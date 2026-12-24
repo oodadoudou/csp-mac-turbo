@@ -7,6 +7,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 lipo "$csp" -thin arm64 -output "$tmp/csp" 2>/dev/null || cp "$csp" "$tmp/csp"
 ./build.sh dev
+swiftc -O -parse-as-library app/{LocalCode,Plugin,Language,Settings}.swift tools/complete.swift -o "$tmp/complete"
+"$tmp/complete" build/CSPMacTurbo.bundle "$csp" "$tmp/CSPMacTurbo.bundle"
 flags=(-std=c++20 -O3 -mcpu=apple-m1 -Wall)
 clang++ "${flags[@]}" tools/oracle.cpp src/kernels.cpp src/pool.cpp src/log.cpp -o "$tmp/oracle" &
 clang++ "${flags[@]}" tools/oracle_tips.cpp src/tips.cpp src/texture.cpp -o "$tmp/oracle_tips" &
@@ -20,7 +22,7 @@ run() { "$@" > "$tmp/$(basename "$1").txt" 2>&1; }
 run "$tmp/oracle" "$tmp/csp" & a=$!
 run "$tmp/oracle_tips" "$tmp/csp" & b=$!
 run "$tmp/oracle_paint" "$tmp/csp" & c=$!
-run "$tmp/hook_host" "$tmp/csp" "$PWD/build/CSPMacTurbo.bundle/Contents/MacOS/CSPMacTurbo" & d=$!
+run "$tmp/hook_host" "$tmp/csp" "$tmp/CSPMacTurbo.bundle/Contents/MacOS/CSPMacTurbo" & d=$!
 run "$tmp/colour_test" & e=$!
 for job in $a $b $c $d $e; do wait "$job" || status=1; done
 cat "$tmp"/{oracle,oracle_tips,oracle_paint,colour_test,hook_host}.txt

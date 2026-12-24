@@ -21,8 +21,7 @@ struct Page {
 struct Entry {
     const char* name;
     uint64_t address;
-    unsigned char original[12];
-    const unsigned char* trampoline;
+    const unsigned char* trampoline;  // starts with the 12 bytes the redirect took the place of
 };
 struct Used {
     const char* name;
@@ -60,7 +59,7 @@ bool pageMatches(const char* live, const gen::Page& page) {
     unsigned char expected[kPage];
     memcpy(expected, page.patched, kPage);
     for (const auto& e : gen::kEntries)
-        if ((e.address & ~(kPage - 1)) == page.address) memcpy(expected + (e.address - page.address), e.original, 12);
+        if ((e.address & ~(kPage - 1)) == page.address) memcpy(expected + (e.address - page.address), e.trampoline, 12);
     return !memcmp(live, expected, kPage);
 }
 
