@@ -1,0 +1,25 @@
+#!/bin/bash
+# Compares every replacement with CSP's own code, then runs the real bundle through install and switching.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+csp=${CSP_BINARY:-/Applications/CLIP STUDIO 1.5/App/CLIP STUDIO PAINT.app/Contents/MacOS/CLIP STUDIO PAINT}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+lipo "$csp" -thin arm64 -output "$tmp/csp" 2>/dev/null || cp "$csp" "$tmp/csp"
+./build.sh dev
+flags=(-std=c++20 -O3 -mcpu=apple-m1 -Wall)
+clang++ "${flags[@]}" tools/oracle.cpp src/kernels.cpp src/pool.cpp src/log.cpp -o "$tmp/oracle" &
+clang++ "${flags[@]}" tools/oracle_tips.cpp src/tips.cpp src/texture.cpp -o "$tmp/oracle_tips" &
+clang++ "${flags[@]}" tools/oracle_paint.cpp src/paint.cpp src/edge.cpp src/texture.cpp src/pool.cpp src/log.cpp -o "$tmp/oracle_paint" &
+clang++ "${flags[@]}" -fobjc-arc tools/hook_host.mm -framework AppKit -o "$tmp/hook_host" &
+wait
+# side by side on separate cores; each prints when it is done
+status=0
+run() { "$@" > "$tmp/$(basename "$1").txt" 2>&1; }
+run "$tmp/oracle" "$tmp/csp" & a=$!
+run "$tmp/oracle_tips" "$tmp/csp" & b=$!
+run "$tmp/oracle_paint" "$tmp/csp" & c=$!
+run "$tmp/hook_host" "$tmp/csp" "$PWD/build/CSPMacTurbo.bundle/Contents/MacOS/CSPMacTurbo" & d=$!
+for job in $a $b $c $d; do wait "$job" || status=1; done
+cat "$tmp"/{oracle,oracle_tips,oracle_paint,hook_host}.txt
+exit $status

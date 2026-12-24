@@ -1,0 +1,88 @@
+#include "settings.h"
+
+#import <AppKit/AppKit.h>
+#include <dlfcn.h>
+#include <notify.h>
+
+#include "hooks.h"
+#include "hud.h"
+
+namespace turbo {
+namespace {
+
+NSString* const kDomain = @"local.csp-mac-turbo";
+constexpr char kChanged[] = "local.csp-mac-turbo.changed";
+constexpr NSEventModifierFlags kModifiers =
+    NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl | NSEventModifierFlagShift;
+
+void (*g_apply)(bool, uint32_t) = nullptr;
+
+NSUserDefaults* defaults() {
+    static NSUserDefaults* store = [[NSUserDefaults alloc] initWithSuiteName:kDomain];
+    return store;
+}
+
+bool isOn(NSString* key, bool otherwise) {
+    id value = [defaults() objectForKey:key];
+    return [value isKindOfClass:NSNumber.class] ? [value boolValue] : otherwise;
+}
+
+bool enabled() { return isOn(@"enabled", true); }
+
+uint32_t features() {
+    return kBrushes | (isOn(@"liquify", true) ? kLiquify : 0) | (isOn(@"preview", true) ? kPreview : 0) | (isOn(@"spacing", false) ? kSpacing : 0);
+}
+
+void apply() { g_apply(enabled(), features()); }
+
+// Read while loading: an update can replace the files on disk while this copy keeps running.
+NSString* loadedBuild() {
+    static NSString* build = [] {
+        Dl_info self{};
+        if (!dladdr(reinterpret_cast<const void*>(&announceActive), &self)) return @"";
+        NSURL* contents = [NSURL fileURLWithPath:@(self.dli_fname)].URLByDeletingLastPathComponent.URLByDeletingLastPathComponent;
+        id version = [NSDictionary dictionaryWithContentsOfURL:[contents URLByAppendingPathComponent:@"Info.plist"] error:nil][@"CFBundleVersion"];
+        return [version isKindOfClass:NSString.class] ? (NSString*)version : @"";
+    }();
+    return build;
+}
+
+bool isShortcut(NSEvent* event) {
+    NSDictionary* wanted = [defaults() dictionaryForKey:@"shortcut"];
+    NSNumber *code = wanted[@"code"], *flags = wanted[@"flags"];
+    if (![code isKindOfClass:NSNumber.class] || ![flags isKindOfClass:NSNumber.class]) return false;
+    return event.keyCode == code.intValue && (event.modifierFlags & kModifiers) == (flags.unsignedLongValue & kModifiers);
+}
+
+void toggle() {
+    const bool on = !enabled();
+    [defaults() setBool:on forKey:@"enabled"];
+    apply();
+    notify_post(kChanged);
+    showHud(on ? @"加速 开" : @"加速 关");
+}
+
+}  // namespace
+
+void watchSettings(void (*use)(bool, uint32_t)) {
+    g_apply = use;
+    loadedBuild();
+    int token;
+    notify_register_dispatch(kChanged, &token, dispatch_get_main_queue(), ^(int) { apply(); });
+    // Only sees keys pressed inside CSP, so it needs no permission and never gets in the way of other apps.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent*(NSEvent* event) {
+            if (!isShortcut(event)) return event;
+            if (!event.isARepeat) toggle();
+            return nil;
+        }];
+    });
+    apply();
+}
+
+void announceActive() {
+    [defaults() setObject:@{@"pid" : @(getpid()), @"build" : loadedBuild()} forKey:@"active"];
+    notify_post(kChanged);
+}
+
+}  // namespace turbo
