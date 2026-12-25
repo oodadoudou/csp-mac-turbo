@@ -4,17 +4,18 @@
 <p align="center"><strong>让 Apple 芯片 Mac 上的 CLIP STUDIO PAINT 用大笔刷也能跟手。</strong></p>
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%2013%2B%20%7C%20Apple%20Silicon-lightgrey?style=flat-square">
-  <img alt="CLIP STUDIO PAINT 5.0.4" src="https://img.shields.io/badge/CLIP%20STUDIO%20PAINT-5.0.4-lightgrey?style=flat-square">
+  <img alt="CLIP STUDIO PAINT 5.2.1, 5.0.4, 4.2.7" src="https://img.shields.io/badge/CLIP%20STUDIO%20PAINT-5.2.1%20%7C%205.0.4%20%7C%204.2.7-lightgrey?style=flat-square">
 </p>
 <p align="center"><a href="README.md">English</a> | 简体中文</p>
 
 <p align="center">
-  <img src="assets/readme/screenshots/panel.zh-CN.webp" width="320" alt="CSP Mac Turbo 控制面板">
-  <img src="assets/readme/screenshots/picker.zh-CN.webp" width="264" alt="取色器">
+  <img src="assets/readme/screenshots/panel.zh-CN.webp" width="288" alt="CSP Mac Turbo 控制面板">
+  <img src="assets/readme/screenshots/picker.zh-CN.webp" width="201" alt="取色器">
+  <img src="assets/readme/screenshots/wheel.zh-CN.webp" width="201" alt="换成色环的取色器">
 </p>
 
 > [!IMPORTANT]
-> 非官方插件，CELSYS 不提供支持。只在 M2 Pro 和 CLIP STUDIO PAINT 5.0.4 上测过。装好的插件含有你自己那份 CSP 里的代码，想分享请发安装包，不要发装好的插件。
+> 非官方插件，CELSYS 不提供支持。只在 M2 Pro 和 CLIP STUDIO PAINT 5.2.1、5.0.4、4.2.7 上测过。装好的插件含有你自己那份 CSP 里的代码，想分享请发安装包，不要发装好的插件。
 
 ---
 
@@ -23,14 +24,14 @@
 - **大笔刷不卡**：圆笔、图像笔尖、双重笔刷、混色、厚涂和水墨笔刷会用上全部性能核心，而不是只用两个线程。
 - **液化更快**：每一步只需约四分之一的时间。
 - **调色实时预览**：拖动色相、色阶和曲线时，画面同步变化。
-- **取色器**：悬浮在画布上的小窗，列出同一明度的所有颜色，换色相不影响明暗。与 CSP 的颜色双向同步，可以钉住、缩小或展开。
+- **取色器**：悬浮在画布上的小窗，列出同一明度的所有颜色，换色相不影响明暗。与 CSP 的颜色双向同步，可以钉住、缩小或展开。展开后还能混合主色和副色，也可以切换成像颜料一样混合，比如蓝加黄得到绿。也可以换成色环，带 HSV 和 RGB 滑条。下方可以切换看自己存的色板和最近画过的颜色。
 - **灰度**：按 ⌥⌘B 或点取色器上的按钮，画布变成黑白灰，方便看素描关系，再按一次变回彩色。只改显示，不动画。
 - **慢笔加速**：让画起来特别慢的笔刷更快，1 到 10 档可调。档位越高越快，笔触会略有变化，默认关闭。
 - **控制面板**：随时暂停和继续，设置快捷键，打开 CSP，安装、更新或卸载插件，导出日志。
 - **自动更新**：从 GitHub 下载新版，检查无误后才替换旧版。
 - **中英双语**：面板和取色器跟随系统语言，也可以在面板里指定。
 
-<img src="assets/readme/screenshots/grey.webp" width="100%" alt="CSP 里的莫奈《日出·印象》，左边彩色，右边灰度：太阳和天空几乎一样亮">
+<img src="assets/readme/screenshots/grey.webp" width="100%" alt="CSP 里的梵高《夜间露天咖啡座》，左边彩色，右边灰度">
 
 | 4000×4000 画布，M2 Pro | 原版 CSP | 使用 CSP Mac Turbo |
 | ---------------------- | -------- | ------------------ |
@@ -46,7 +47,7 @@
 
 - **画面不变**：不开慢笔加速时，结果与 CSP 原版逐字节一致。
 - **不改 CSP 的文件**：只在 CSP 的插件文件夹里加一个插件，移除后一切复原。
-- **只认对的版本**：遇到 5.0.4 以外的 CSP，插件不会启用，也不做任何改动。
+- **只认对的版本**：支持 CSP 5.2.1、5.0.4 和 4.2.7，遇到其他版本不会启用，也不做任何改动。4.2.7 的色相滑块不加速。
 
 ### 安装
 
@@ -82,15 +83,17 @@ xattr -dr com.apple.quarantine "/Applications/CSP Mac Turbo.app"
 
 ### 开发
 
-编译需要 CLIP STUDIO PAINT 5.0.4 和 Xcode 命令行工具（`xcode-select --install`）。如果 CSP 不在 `/Applications/CLIP STUDIO 1.5`，把 `CSP_BINARY` 设为它的可执行文件路径。
+编译需要一个受支持的 CLIP STUDIO PAINT 和 Xcode 命令行工具（`xcode-select --install`）。如果 CSP 不在 `/Applications/CLIP STUDIO 1.5`，把 `CSP_BINARY` 设为它的可执行文件路径。
 
 ```bash
 ./build_app.sh         # 带插件的面板
 ./build_dmg.sh         # 安装包和自动更新用的压缩包，另需 rsvg-convert 和 uv
-tools/test.sh          # 把每一处替换与 CSP 自己的代码对比
+tools/test.sh          # 把每一处替换与 CSP_BINARY 那份 CSP 自己的代码对比
 tools/test_update.sh   # 用本机的发布页试装好的和坏的新版
 ./build.sh dev         # 加入性能分析和笔触基准测试
 ./switch.sh off        # 命令行总开关；也可以用 on
 ```
 
 更多资料：[设计 CSP 插件的方法](docs/plugin-guide.zh-CN.md)、[实测与方法选择](docs/research.zh-CN.md)、[安卓平板](docs/android.zh-CN.md)。
+
+颜料混色参考了 [spectral.js](https://github.com/rvanwijnen/spectral.js)（[MIT](licenses/spectral.js.txt)）。
