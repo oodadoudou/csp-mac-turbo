@@ -64,6 +64,8 @@ final class Model: ObservableObject {
     @Published private(set) var isEnabled = true
     @Published private(set) var features: Set<Feature> = []
     @Published private(set) var shortcut: Shortcut?
+    @Published private(set) var greyShortcut: Shortcut?
+    @Published private(set) var isCSPOpen = false
     @Published private(set) var spacingStep = 3
     @Published private(set) var status = Status.cspClosed
     @Published private(set) var failure: String?
@@ -105,8 +107,16 @@ final class Model: ObservableObject {
         readSettings()
     }
 
+    /// The same keys cannot do both.
     func set(shortcut: Shortcut?) {
+        if let shortcut, shortcut.sharesKeys(with: greyShortcut) { settings.set(greyShortcut: nil) }
         settings.set(shortcut: shortcut)
+        readSettings()
+    }
+
+    func set(greyShortcut: Shortcut?) {
+        if let greyShortcut, greyShortcut.sharesKeys(with: shortcut) { settings.set(shortcut: nil) }
+        settings.set(greyShortcut: greyShortcut)
         readSettings()
     }
 
@@ -190,6 +200,8 @@ final class Model: ObservableObject {
         isEnabled = settings.isEnabled
         features = Set(Feature.allCases.filter(settings.isOn))
         shortcut = settings.shortcut
+        greyShortcut = settings.greyShortcut
+        isCSPOpen = running != nil
         spacingStep = settings.spacingStep
         language = Language.current
         status = currentStatus()

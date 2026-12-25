@@ -57,10 +57,13 @@ struct ContentView: View {
             .padding(.bottom, Theme.margin)
         spacingRow
         Divider()
-        HStack(spacing: 10) {
-            Text(say("暂停快捷键", "Pause key"))
-            ShortcutField(shortcut: model.shortcut, change: model.set(shortcut:))
-                .help(say("在 CSP 里按一下，暂停或继续", "Press it in CSP to pause or resume"))
+        HStack(alignment: .bottom, spacing: 10) {
+            VStack(alignment: .leading, spacing: 10) {
+                shortcutRow(say("灰度快捷键", "Grey key"), model.greyShortcut, model.set(greyShortcut:))
+                    .help(say("在 CSP 里按一下，画布变灰或变回彩色", "Press it in CSP for grey, again for colour"))
+                shortcutRow(say("暂停快捷键", "Pause key"), model.shortcut, model.set(shortcut:))
+                    .help(say("在 CSP 里按一下，暂停或继续", "Press it in CSP to pause or resume"))
+            }
             Spacer(minLength: 0)
             Button(action: { model.set(language: model.language.other) }) {
                 HStack(spacing: 6) {
@@ -75,7 +78,14 @@ struct ContentView: View {
             .accessibilityValue(model.language.name)
         }
         .padding(.horizontal, Theme.margin)
-        .frame(height: 44)
+        .padding(.vertical, 10)
+    }
+
+    private func shortcutRow(_ name: String, _ shortcut: Shortcut?, _ change: @escaping (Shortcut?) -> Void) -> some View {
+        HStack(spacing: 10) {
+            Text(name).frame(width: 66, alignment: .leading)
+            ShortcutField(name: name, shortcut: shortcut, change: change)
+        }
     }
 
     /// Folds out of the tiles, so the rest of the panel slides instead of jumping.
@@ -101,7 +111,13 @@ struct ContentView: View {
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 1), value: isShown)
     }
 
-    private func isAvailable(_ feature: Feature) -> Bool { isInstalled && (model.isEnabled || feature == .picker) }
+    private func isAvailable(_ feature: Feature) -> Bool {
+        switch feature {
+        case .liquify, .preview, .spacing: isInstalled && model.isEnabled
+        case .picker: isInstalled
+        case .grey: isInstalled && model.isCSPOpen  // CSP always starts in colour
+        }
+    }
 
     private func tile(_ feature: Feature) -> some View {
         Toggle(feature.name, isOn: Binding(get: { model.features.contains(feature) }, set: { model.set(feature, on: $0) }))

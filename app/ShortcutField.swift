@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Click, then press the keys. Esc leaves it as it was, Delete clears it.
 struct ShortcutField: View {
+    let name: String
     let shortcut: Shortcut?
     let change: (Shortcut?) -> Void
     @State private var monitor: Any?
@@ -16,7 +17,7 @@ struct ShortcutField: View {
                 .frame(minWidth: 62)
         }
         .buttonStyle(TextButton(isActive: isRecording))
-        .accessibilityLabel(say("暂停快捷键", "Pause key"))
+        .accessibilityLabel(name)
         .accessibilityValue(shortcut?.text ?? say("无", "None"))
         .onDisappear(perform: stop)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }

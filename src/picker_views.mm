@@ -14,14 +14,16 @@ constexpr int kSamples = 96, kHues = 540;
 constexpr double kStep = 0.01;
 
 // CSP's own greys, as in app/Theme.swift.
-NSColor* shade(NSView* view, int light, int dark) {
-    const bool isDark = [[view.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]] isEqual:NSAppearanceNameDarkAqua];
-    return [NSColor colorWithWhite:(isDark ? dark : light) / 255.0 alpha:1];
+bool isDark(NSView* view) {
+    return [[view.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]] isEqual:NSAppearanceNameDarkAqua];
+}
+NSColor* shade(NSView* view, int light, int dark) { return [NSColor colorWithWhite:(isDark(view) ? dark : light) / 255.0 alpha:1]; }
+NSColor* colour(Rgb c) { return [NSColor colorWithSRGBRed:c.r green:c.g blue:c.b alpha:1]; }
+NSColor* selected(NSView* v) {
+    return isDark(v) ? colour({0x60 / 255.0, 0x6B / 255.0, 0x83 / 255.0}) : colour({0xA9 / 255.0, 0xB7 / 255.0, 0xD6 / 255.0});
 }
 NSColor* well(NSView* v) { return shade(v, 0xCF, 0x34); }
 NSColor* edge(NSView* v) { return shade(v, 0xA6, 0x70); }
-
-NSColor* colour(Rgb c) { return [NSColor colorWithSRGBRed:c.r green:c.g blue:c.b alpha:1]; }
 
 CGImageRef makeImage(const uint8_t* rgba, int width, int height) {
     static CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -47,6 +49,22 @@ double along(NSView* view, NSEvent* event, CGFloat inset) {
 }
 
 }  // namespace
+
+@implementation CSPMTIconButton
+- (void)setLit:(bool)lit {
+    _lit = lit;
+    self.contentTintColor = lit ? look::text(self) : nil;
+    self.needsDisplay = YES;
+}
+- (BOOL)allowsVibrancy { return !_lit && super.allowsVibrancy; }  // the title bar would wash the steel blue out
+- (void)drawRect:(NSRect)dirty {
+    if (_lit) {
+        [selected(self) setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 2, 2) xRadius:kRadius yRadius:kRadius] fill];
+    }
+    [super drawRect:dirty];
+}
+@end
 
 namespace turbo::look {
 NSColor* panel(NSView* v) { return shade(v, 0xE2, 0x40); }

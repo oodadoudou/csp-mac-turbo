@@ -23,6 +23,11 @@
 }
 @end
 
+// A picture in the title bar that lies on steel blue while it is lit, like the panel's switches.
+@interface CSPMTIconButton : NSButton
+@property(nonatomic) bool lit;
+@end
+
 namespace turbo::look {
 NSColor* panel(NSView* view);
 NSColor* text(NSView* view);

@@ -48,7 +48,7 @@ struct TileStyle: ToggleStyle {
         Button { configuration.isOn.toggle() } label: {
             VStack(spacing: 7) {
                 Image(systemName: symbol).font(.system(size: 20)).frame(height: 24).accessibilityHidden(true)
-                configuration.label.font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 4)
+                configuration.label.font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 2)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 64)

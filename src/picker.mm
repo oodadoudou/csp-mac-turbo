@@ -38,6 +38,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 - (instancetype)initWith:(CspColour)csp;
 - (void)setVisible:(bool)visible;
 - (void)applyLanguage;
+- (void)applyGrey;
 @end
 
 @implementation CSPMTPicker {
@@ -51,7 +52,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     CSPMTColourTrack *_light, *_chroma, *_hue, *_mix;
     NSArray<CSPMTColourTrack*>* _tracks;
     NSArray<NSTextField*>*_names, *_numbers;
-    NSButton *_pin, *_size;
+    CSPMTIconButton *_grey, *_pin, *_size;
     NSTimer* _timer;
 }
 
@@ -75,8 +76,8 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     return field;
 }
 
-- (NSButton*)button:(SEL)action {
-    NSButton* button = [NSButton buttonWithImage:[NSImage new] target:self action:action];
+- (CSPMTIconButton*)button:(SEL)action {
+    CSPMTIconButton* button = [CSPMTIconButton buttonWithImage:[NSImage new] target:self action:action];
     button.bordered = NO;
     button.refusesFirstResponder = YES;
     return button;
@@ -109,13 +110,16 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     _light = tracks[0], _chroma = tracks[1], _hue = tracks[2], _mix = tracks[3];
     _light->showsGrey = true;
 
+    _grey = [self button:@selector(toggleGrey)];
     _pin = [self button:@selector(togglePin)];
     _size = [self button:@selector(toggleSize)];
     NSTitlebarAccessoryViewController* corner = [NSTitlebarAccessoryViewController new];
     corner.layoutAttribute = NSLayoutAttributeRight;
-    corner.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 2 * kButton + 4, kButton)];
-    _size.frame = NSMakeRect(0, 0, kButton, kButton);
-    _pin.frame = NSMakeRect(kButton, 0, kButton, kButton);
+    corner.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 3 * kButton + 4, kButton)];
+    _grey.frame = NSMakeRect(0, 0, kButton, kButton);
+    _size.frame = NSMakeRect(kButton, 0, kButton, kButton);
+    _pin.frame = NSMakeRect(2 * kButton, 0, kButton, kButton);
+    [corner.view addSubview:_grey];
     [corner.view addSubview:_size];
     [corner.view addSubview:_pin];
     [_panel addTitlebarAccessoryViewController:corner];
@@ -136,8 +140,16 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
         say(@"换颜色，明暗不变", @"Another hue, same light"), say(@"主色和副色之间", @"Between main and sub colour")
     ];
     for (int row = 0; row < kRows; ++row) _names[row].toolTip = _tracks[row].toolTip = purposes[row];
+    [self applyGrey];
     [self applyPin];
     [self applySize];
+}
+
+- (void)toggleGrey { choose("grey", !isOn("grey", false)); }
+
+- (void)applyGrey {
+    _grey.lit = isOn("grey", false);
+    [self show:@"circle.lefthalf.filled" name:_grey.lit ? say(@"看彩色", @"Show colours") : say(@"看灰度", @"Show greys") on:_grey];
 }
 
 - (void)togglePin {
@@ -292,7 +304,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 }
 
 - (void)windowDidMove:(NSNotification*)note { [settingsStore() setObject:NSStringFromPoint(_panel.frame.origin) forKey:kOrigin]; }
-- (BOOL)windowShouldClose:(NSWindow*)window { return turnOff("picker"), NO; }
+- (BOOL)windowShouldClose:(NSWindow*)window { return choose("picker", false), NO; }
 @end
 
 namespace turbo {
@@ -312,6 +324,7 @@ void showPicker(bool visible, const mach_header_64* image) {
             chinese = !chinese;
             [picker applyLanguage];
         }
+        [picker applyGrey];
         [picker setVisible:visible];
     });
 }

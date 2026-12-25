@@ -14,6 +14,9 @@ struct Shortcut: Equatable {
         return symbols.filter { used.contains($0.0) }.map(\.1).joined() + key
     }
 
+    /// ⌥⌘B, which CSP leaves free, shows the grey view until another one is chosen. The plug-in has the same.
+    static let grey = Shortcut(stored: ["code": 11, "flags": NSEvent.ModifierFlags([.option, .command]).rawValue, "key": "B"])
+
     init?(stored: [String: Any]?) {
         guard let code = stored?["code"] as? Int, let flags = stored?["flags"] as? UInt, let key = stored?["key"] as? String else { return nil }
         self.code = code
@@ -33,6 +36,8 @@ struct Shortcut: Equatable {
         self.key = key
     }
 
+    func sharesKeys(with other: Shortcut?) -> Bool { code == other?.code && flags == other?.flags }
+
     var stored: [String: Any] { ["code": code, "flags": flags, "key": key] }
 
     private static let functionKeys: [Int: String] = [
@@ -42,7 +47,7 @@ struct Shortcut: Equatable {
 
 /// Parts that can be switched on their own; the raw value is the key the plug-in reads.
 enum Feature: String, CaseIterable, Identifiable {
-    case liquify, preview, spacing, picker
+    case liquify, preview, spacing, picker, grey
 
     var id: String { rawValue }
     var isOnByDefault: Bool { self == .liquify || self == .preview }
@@ -52,6 +57,7 @@ enum Feature: String, CaseIterable, Identifiable {
         case .preview: say("调色预览", "Live colour")
         case .spacing: say("慢笔加速", "Slow brush")
         case .picker: say("取色器", "Picker")
+        case .grey: say("灰度", "Grey")
         }
     }
 }
@@ -63,6 +69,7 @@ extension Feature {
         case .preview: "slider.horizontal.3"
         case .spacing: "circle.dotted"
         case .picker: "eyedropper.halffull"
+        case .grey: "circle.lefthalf.filled"
         }
     }
 
@@ -72,6 +79,7 @@ extension Feature {
         case .preview: say("调色相、曲线时，画面实时变化", "See hue and curve changes as you drag")
         case .spacing: say("让特别慢的笔刷更快，比如粗糙墨笔\n数字越大越快，笔触会略有变化", "Speeds up very slow brushes, such as rough ink\nHigher is faster, but strokes change a little")
         case .picker: say("换颜色，不改明暗", "Change the colour, keep the light")
+        case .grey: say("画布变黑白灰，看素描关系\n只改显示，不动画", "See the canvas in grey to check values\nThe picture itself stays the same")
         }
     }
 }
@@ -83,6 +91,8 @@ struct Settings {
 
     var isEnabled: Bool { store.object(forKey: "enabled") as? Bool ?? true }
     var shortcut: Shortcut? { Shortcut(stored: store.dictionary(forKey: "shortcut")) }
+    /// An empty entry means the person wants none.
+    var greyShortcut: Shortcut? { store.object(forKey: "greyShortcut") == nil ? .grey : Shortcut(stored: store.dictionary(forKey: "greyShortcut")) }
     static let spacingSteps = 1...10  // in the plug-in, percent of the brush size
     var spacingStep: Int { min(max(store.object(forKey: "spacingStep") as? Int ?? 3, Settings.spacingSteps.lowerBound), Settings.spacingSteps.upperBound) }
     var pickedCSP: URL? { store.string(forKey: "csp").map { URL(fileURLWithPath: $0) } }
@@ -101,6 +111,7 @@ struct Settings {
     func set(pickedCSP: URL) { write(pickedCSP.path, "csp") }
     func set(language: Language) { write(language.rawValue, "language") }
     func set(shortcut: Shortcut?) { write(shortcut?.stored, "shortcut") }
+    func set(greyShortcut: Shortcut?) { write(greyShortcut?.stored ?? [String: Any](), "greyShortcut") }
 
     func observe(_ change: @escaping () -> Void) {
         var token: Int32 = 0

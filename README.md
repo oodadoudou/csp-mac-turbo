@@ -24,8 +24,9 @@
 - **Faster liquify** — each step takes about a quarter of the time.
 - **Live colour adjustment** — the picture follows while you drag hue, levels and curves.
 - **Colour picker** — a small window over the canvas that shows every colour of the same lightness, so hue can change while light and shade stay. It follows CSP's colour and sets it directly, and can be pinned, shrunk or expanded.
+- **Grey view** — ⌥⌘B or the button on the colour picker turns the canvas grey to check values, and back. Only the display changes, never the picture.
 - **Slow brush** — speeds up brushes with very dense dabs, in steps from 1 to 10. A higher step is faster and changes strokes slightly, so it is off by default.
-- **Control panel** — pause and resume at once, set a shortcut, open CSP, install, update or remove the plug-in, and export a log.
+- **Control panel** — pause and resume at once, set shortcuts, open CSP, install, update or remove the plug-in, and export a log.
 - **Updates itself** — new releases are fetched from GitHub and checked before they replace the old version.
 - **English and Chinese** — the panel and the colour picker follow the system language, or the one chosen in the panel.
 

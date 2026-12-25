@@ -4,6 +4,8 @@
 #include <dlfcn.h>
 #include <notify.h>
 
+#include "extend.h"
+#include "grey.h"
 #include "hooks.h"
 #include "hud.h"
 #include "language.h"
@@ -21,25 +23,26 @@ bool inChinese() {
     return [(chosen ?: NSLocale.preferredLanguages.firstObject) hasPrefix:@"zh"];
 }
 
+bool isOn(const char* key, bool otherwise) {
+    id value = [settingsStore() objectForKey:@(key)];
+    return [value isKindOfClass:NSNumber.class] ? [value boolValue] : otherwise;
+}
+
 namespace {
 
 constexpr char kChanged[] = "local.csp-mac-turbo.changed";
+constexpr char kGrey[] = "grey";
 constexpr NSEventModifierFlags kModifiers =
     NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl | NSEventModifierFlagShift;
 
 void (*g_apply)(bool, uint32_t) = nullptr;
 bool g_active = false;  // CSP's code has been redirected at least once
 
-bool isOn(NSString* key, bool otherwise) {
-    id value = [settingsStore() objectForKey:key];
-    return [value isKindOfClass:NSNumber.class] ? [value boolValue] : otherwise;
-}
-
-bool enabled() { return isOn(@"enabled", true); }
+bool enabled() { return isOn("enabled", true); }
 
 uint32_t features() {
-    return kBrushes | (isOn(@"liquify", true) ? kLiquify : 0) | (isOn(@"preview", true) ? kPreview : 0) | (isOn(@"spacing", false) ? kSpacing : 0) |
-           (isOn(@"picker", false) ? kPicker : 0);
+    return kBrushes | (isOn("liquify", true) ? kLiquify : 0) | (isOn("preview", true) ? kPreview : 0) | (isOn("spacing", false) ? kSpacing : 0) |
+           (isOn("picker", false) ? kPicker : 0);
 }
 
 int spacingStep() {
@@ -50,6 +53,7 @@ int spacingStep() {
 void apply() {
     setSpacing(spacingStep());
     g_apply(enabled(), features());
+    showGrey(isOn(kGrey, false));
 }
 
 // Read while loading: an update can replace the files on disk while this copy keeps running.
@@ -64,8 +68,12 @@ NSString* loadedBuild() {
     return build;
 }
 
-bool isShortcut(NSEvent* event) {
-    NSDictionary* wanted = [settingsStore() dictionaryForKey:@"shortcut"];
+// ⌥⌘B until another one is chosen, as in the control panel. An empty entry means none.
+NSDictionary* greyShortcut() {
+    return [settingsStore() dictionaryForKey:@"greyShortcut"] ?: @{@"code" : @11, @"flags" : @(NSEventModifierFlagOption | NSEventModifierFlagCommand)};
+}
+
+bool matches(NSEvent* event, NSDictionary* wanted) {
     NSNumber *code = wanted[@"code"], *flags = wanted[@"flags"];
     if (![code isKindOfClass:NSNumber.class] || ![flags isKindOfClass:NSNumber.class]) return false;
     return event.keyCode == code.intValue && (event.modifierFlags & kModifiers) == (flags.unsignedLongValue & kModifiers);
@@ -73,10 +81,22 @@ bool isShortcut(NSEvent* event) {
 
 void toggle() {
     const bool on = !enabled();
-    [settingsStore() setBool:on forKey:@"enabled"];
-    apply();
-    notify_post(kChanged);
+    choose("enabled", on);
     showHud(on ? say(@"加速中", @"Acceleration on") : say(@"已暂停", @"Acceleration paused"));
+}
+
+void toggleGrey() { choose(kGrey, !isOn(kGrey, false)); }
+
+// CSP takes the keys it knows before event monitors hear of them, so this looks first. It only sees keys pressed
+// inside CSP: that needs no permission and never gets in the way of other apps.
+using SendEvent = void (*)(id, SEL, NSEvent*);
+SendEvent g_sendEvent = nullptr;
+
+void sendEvent(id app, SEL selector, NSEvent* event) {
+    if (event.type != NSEventTypeKeyDown) return g_sendEvent(app, selector, event);
+    const auto action = matches(event, [settingsStore() dictionaryForKey:@"shortcut"]) ? toggle : matches(event, greyShortcut()) ? toggleGrey : nullptr;
+    if (!action) return g_sendEvent(app, selector, event);
+    if (!event.isARepeat) action();
 }
 
 void greet() {
@@ -102,22 +122,16 @@ void greetWhenOpen() {
 void watchSettings(void (*use)(bool, uint32_t)) {
     g_apply = use;
     loadedBuild();
+    [settingsStore() removeObjectForKey:@(kGrey)];  // every start is in colour
     int token;
     notify_register_dispatch(kChanged, &token, dispatch_get_main_queue(), ^(int) { apply(); });
-    // Only sees keys pressed inside CSP, so it needs no permission and never gets in the way of other apps.
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent*(NSEvent* event) {
-            if (!isShortcut(event)) return event;
-            if (!event.isARepeat) toggle();
-            return nil;
-        }];
-    });
+    dispatch_async(dispatch_get_main_queue(), ^{ extend(NSApp.class, @selector(sendEvent:), g_sendEvent, SendEvent(&sendEvent)); });
     apply();
     if (g_active) greetWhenOpen();
 }
 
-void turnOff(const char* key) {
-    [settingsStore() setBool:NO forKey:@(key)];
+void choose(const char* key, bool on) {
+    [settingsStore() setBool:on forKey:@(key)];
     apply();
     notify_post(kChanged);
 }
