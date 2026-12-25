@@ -10,8 +10,8 @@ using namespace turbo::look;
 
 namespace {
 
-constexpr CGFloat kWheel = 188, kIcon = 15, kRow = 26, kTrack = 20, kLetter = 18, kNumber = 30, kGap = 3;
-constexpr int kRows = 6;
+constexpr CGFloat kIcon = 15, kRow = layout::kRow, kTrack = layout::kTrack, kLetter = 18, kNumber = 30, kGap = 3;
+constexpr int kRows = layout::kWheelRows;
 
 bool same(Rgb a, Rgb b) { return std::max({std::fabs(a.r - b.r), std::fabs(a.g - b.g), std::fabs(a.b - b.b)}) < 0.51 / 255; }
 
@@ -47,10 +47,20 @@ NSImage* planeIcon() {
 }  // namespace turbo::look
 
 @implementation CSPMTColourWheel {
-    std::vector<uint8_t> _ring, _triangle;
+    Painted _ring, _triangle;
     int _side;
     double _drawn;
     bool _turning;
+}
+
+- (void)rest {
+    _ring.clear();
+    _triangle.clear();
+    _side = 0;
+}
+- (void)viewDidHide {
+    [super viewDidHide];
+    [self rest];
 }
 
 - (BOOL)acceptsFirstMouse:(NSEvent*)event { return YES; }
@@ -58,24 +68,27 @@ NSImage* planeIcon() {
 
 - (NSPoint)pointOf:(Spot)s { return NSMakePoint(s.x * self.bounds.size.width, s.y * self.bounds.size.height); }
 
+- (void)viewDidEndLiveResize {
+    [super viewDidEndLiveResize];
+    self.needsDisplay = YES;
+}
+
 - (void)preparePictures {
-    const int side = int(std::lround(self.bounds.size.width * self.window.backingScaleFactor));
+    const int side = pictureSide(self, self.bounds.size.width, _side);
     if (side != _side) {
         _side = side;
-        _ring.assign(size_t(side) * side * 4, 0);
-        _triangle.assign(size_t(side) * side * 4, 0);
-        drawRing(side, _ring.data());
+        _ring.make(side, side, [&](uint8_t* rgba) { drawRing(side, rgba); });
         _drawn = -1;
     }
     if (_drawn == colour.h) return;
-    drawTriangle(colour.h, side, _triangle.data());
+    _triangle.make(side, side, [&](uint8_t* rgba) { drawTriangle(colour.h, side, rgba); });
     _drawn = colour.h;
 }
 
-- (void)fill:(const std::vector<uint8_t>&)picture inside:(NSBezierPath*)path {
+- (void)fill:(const Painted&)picture inside:(NSBezierPath*)path {
     [NSGraphicsContext saveGraphicsState];
     [path addClip];
-    draw(picture.data(), _side, _side, self.bounds);
+    picture.draw(self.bounds);
     [NSGraphicsContext restoreGraphicsState];
     [edge(self) setStroke];
     [path stroke];
@@ -148,24 +161,21 @@ NSImage* planeIcon() {
     return self;
 }
 
-- (void)fitSmall:(NSRect)frame {
-    self.frame = frame;
-    _wheel.frame = self.bounds;
-    [self hideRows:YES];
-}
-
-- (void)fitLarge:(NSRect)frame {
+- (void)fit:(NSRect)frame large:(bool)large {
     self.frame = frame;
     const CGFloat width = frame.size.width;
-    _wheel.frame = NSMakeRect(std::round((width - kWheel) / 2), frame.size.height - kWheel, kWheel, kWheel);
+    _wheel.frame = rect(large ? layout::wheelAbove({width, frame.size.height}) : layout::square({0, 0, width, frame.size.height}));
+    [self hideRows:!large];
+    if (!large) return;
     for (int row = 0; row < kRows; ++row) {
         const CGFloat y = (kRows - 1 - row) * kRow;
         _tracks[row].frame = NSMakeRect(kLetter, y + (kRow - kTrack) / 2, width - kLetter - kNumber, kTrack);
         put(_names[row], NSMakeRect(0, y, kLetter, kRow));
         put(_numbers[row], NSMakeRect(width - kNumber, y, kNumber, kRow));
     }
-    [self hideRows:NO];
 }
+
+- (void)rest { [_wheel rest]; }
 
 - (void)hideRows:(BOOL)hidden {
     for (NSArray<NSView*>* column in @[ _names, _tracks, _numbers ])
@@ -200,7 +210,7 @@ NSImage* planeIcon() {
     const double positions[] = {_hsv.h, _hsv.s, _hsv.v, c.r, c.g, c.b}, scales[] = {360, 100, 100, 255, 255, 255};
     for (int row = 0; row < kRows; ++row) {
         _tracks[row]->position = positions[row];
-        _tracks[row].needsDisplay = YES;
+        [_tracks[row] refresh];
         _numbers[row].stringValue = [NSString stringWithFormat:@"%ld", std::lround(positions[row] * scales[row])];
     }
 }

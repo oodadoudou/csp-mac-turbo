@@ -7,6 +7,7 @@
     std::function<void(turbo::Rgb)> onPick;
 }
 - (void)applyLanguage;
+- (void)fit:(NSRect)frame;
 - (void)show:(turbo::Rgb)colour;  // the one the plus would keep
 - (void)painted:(turbo::Rgb)colour;
 @end

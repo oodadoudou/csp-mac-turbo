@@ -24,7 +24,7 @@
 - **Large brushes without the lag** — round, image-tip, dual, colour-mixing, thick-paint and ink brushes use all performance cores instead of two threads.
 - **Faster liquify** — each step takes about a quarter of the time.
 - **Live colour adjustment** — the picture follows while you drag hue, levels and curves.
-- **Colour picker** — a small window over the canvas that shows every colour of the same lightness, so hue can change while light and shade stay. It follows CSP's colour and sets it directly, and can be pinned, shrunk or expanded. Expanded, it also mixes the main and sub colour, evenly or like paint: blue and yellow then give green. A button swaps the board for a colour wheel with HSV and RGB sliders. Below are a palette of your own and the last colours painted with.
+- **Colour picker** — a small window over the canvas that shows every colour of the same lightness, so hue can change while light and shade stay. It follows CSP's colour and sets it directly, and can be pinned, shrunk or expanded, or dragged to any size by its edges. Expanded, it also mixes the main and sub colour, evenly or like paint: blue and yellow then give green. A button swaps the board for a colour wheel with HSV and RGB sliders. Below are a palette of your own and the last colours painted with.
 - **Grey view** — ⌥⌘B or the button on the colour picker turns the canvas grey to check values, and back. Only the display changes, never the picture.
 - **Slow brush** — speeds up brushes with very dense dabs, in steps from 1 to 10. A higher step is faster and changes strokes slightly, so it is off by default.
 - **Control panel** — pause and resume at once, set shortcuts, open CSP, install, update or remove the plug-in, and export a log.

@@ -11,7 +11,7 @@ using namespace turbo::look;
 
 namespace {
 
-constexpr CGFloat kHead = 26, kButton = 26, kBetween = 14;
+constexpr CGFloat kHead = layout::kSwatchHead, kButton = 26, kBetween = 14;
 NSString *const kKept = @"pickerKept", *const kPainted = @"pickerPainted", *const kRecent = @"pickerRecent";
 
 long packed(Rgb c) { return std::lround(c.r * 255) << 16 | std::lround(c.g * 255) << 8 | std::lround(c.b * 255); }
@@ -70,9 +70,8 @@ std::vector<Rgb> without(const std::vector<Rgb>& colours, Rgb unwanted) {
 
 - (instancetype)initWithFrame:(NSRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
-    const NSRect grid = NSMakeRect(0, 0, frame.size.width, frame.size.height - kHead);
-    _kept = [[CSPMTSwatches alloc] initWithFrame:grid];
-    _painted = [[CSPMTSwatches alloc] initWithFrame:grid];
+    _kept = [CSPMTSwatches new];
+    _painted = [CSPMTSwatches new];
     _kept->colours = load(kKept);
     _painted->colours = load(kPainted);
     __weak CSPMTSwatchStrip* weak = self;
@@ -81,7 +80,6 @@ std::vector<Rgb> without(const std::vector<Rgb>& colours, Rgb unwanted) {
     _keep = [CSPMTIconButton buttonWithImage:[NSImage new] target:self action:@selector(keep)];
     _keep.bordered = NO;
     _keep.refusesFirstResponder = YES;
-    _keep.frame = NSMakeRect(grid.size.width - kButton, grid.size.height, kButton, kButton);
     _keptTab = [CSPMTTab buttonWithTitle:@"" target:self action:@selector(showKept)];
     _paintedTab = [CSPMTTab buttonWithTitle:@"" target:self action:@selector(showPainted)];
     for (NSButton* tab in @[ _keptTab, _paintedTab ]) tab.bordered = NO, tab.refusesFirstResponder = YES;
@@ -103,14 +101,21 @@ std::vector<Rgb> without(const std::vector<Rgb>& colours, Rgb unwanted) {
 - (void)applyLanguage {
     _keptTab.title = say(@"色板", @"Palette");
     _paintedTab.title = say(@"历史", @"Recent");
-    CGFloat x = 0;
-    for (CSPMTTab* tab in @[ _keptTab, _paintedTab ]) {
-        tab.frame = NSMakeRect(x, self.frame.size.height - kHead, tab.intrinsicContentSize.width, kHead);
-        x = NSMaxX(tab.frame) + kBetween;
-    }
     NSString* name = say(@"存到色板", @"Add to palette");
     _keep.image = [NSImage imageWithSystemSymbolName:@"plus" accessibilityDescription:name];
     _keep.toolTip = _keep.accessibilityLabel = name;
+}
+
+- (void)fit:(NSRect)frame {
+    self.frame = frame;
+    const CGFloat width = frame.size.width, head = frame.size.height - kHead;
+    _kept.frame = _painted.frame = NSMakeRect(0, 0, width, head);
+    _keep.frame = NSMakeRect(width - kButton, head, kButton, kButton);
+    CGFloat x = 0;
+    for (CSPMTTab* tab in @[ _keptTab, _paintedTab ]) {
+        tab.frame = NSMakeRect(x, head, tab.intrinsicContentSize.width, kHead);
+        x = NSMaxX(tab.frame) + kBetween;
+    }
 }
 
 - (void)show:(Rgb)colour {

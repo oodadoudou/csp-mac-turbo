@@ -7,6 +7,7 @@
 
 #include "../src/colour.h"
 #include "../src/hsv.h"
+#include "../src/picker_layout.h"
 #include "../src/pigment.h"
 
 using namespace turbo;
@@ -14,6 +15,35 @@ static int g_failures = 0;
 static void check(bool ok, const char* what, double value) { printf("%s  %s (%.4g)\n", ok ? "PASS" : "FAIL", what, value); g_failures += !ok; }
 static int byte(double v) { return int(std::lround(v * 255)); }
 static int apart(Rgb a, Rgb b) { return std::max({std::abs(byte(a.r) - byte(b.r)), std::abs(byte(a.g) - byte(b.g)), std::abs(byte(a.b) - byte(b.b))}); }
+
+static bool within(layout::Box inner, layout::Box outer) {
+    return inner.w > 0 && inner.h > 0 && inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+}
+
+static void checkLayout() {
+    const layout::Parts large = layout::arrange(layout::usual(true), true), small = layout::arrange(layout::usual(false), false);
+    const layout::Box wheel = layout::wheelAbove({large.wheel.w, large.wheel.h});
+    check(large.plane.w == 244 && large.plane.h == 244 && small.plane.w == 150 && small.plane.h == 150 && large.swatches.h == 72 && wheel.w == 188,
+          "the picker looks as before at its usual sizes, board", large.plane.h);
+    int wrong = 0;
+    double least = 1e9;
+    for (bool big : {false, true})
+        for (double w = layout::least(big).w; w <= 1600; w += 37)
+            for (double h = layout::least(big).h; h <= 1400; h += 31) {
+                const layout::Parts p = layout::arrange({w, h}, big);
+                const layout::Box window{0, 0, w, h}, plane = layout::square(p.plane), ring = big ? layout::wheelAbove({p.wheel.w, p.wheel.h}) : layout::square({0, 0, p.wheel.w, p.wheel.h});
+                const double sliders = p.rows + (big ? layout::kRows : 1) * layout::kRow;
+                const bool fine = within(p.plane, window) && within(plane, p.plane) && within(ring, {0, 0, p.wheel.w, p.wheel.h}) && within(p.wheel, window) &&
+                                  p.plane.y >= sliders && (!big || (p.swatches.y + p.swatches.h <= p.rows && ring.y >= layout::kWheelRows * layout::kRow));
+                wrong += !fine;
+                least = std::min({least, plane.w, ring.w});
+            }
+    check(!wrong, "nothing overlaps or leaves the window at any size, wrong sizes", wrong);
+    check(least >= 100, "the board stays large enough to pick from, points", least);
+    const layout::Size none = layout::fitted({0, 0}, true, {2000, 1200}), tiny = layout::fitted({1, 1}, true, {2000, 1200}), huge = layout::fitted({9000, 9000}, true, {1300, 800});
+    check(none.w == 264 && none.h == 440 && tiny.w == layout::least(true).w && tiny.h == layout::least(true).h && huge.w == 1300 && huge.h == 800,
+          "a saved size is kept usable, width", huge.w);
+}
 
 static void checkWheel() {
     int there = 0, wheel = 0, shown = 0;
@@ -53,6 +83,7 @@ static void checkWheel() {
 }
 
 int main() {
+    checkLayout();
     checkWheel();
     double back = 0, inside = 0, outside = -1;
     for (int r = 0; r <= 255; r += 15)

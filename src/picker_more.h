@@ -10,6 +10,7 @@
     turbo::Hsv colour;
     std::function<void(turbo::Hsv)> onPick;
 }
+- (void)rest;
 @end
 
 // The wheel with sliders for hue, saturation and value, and for red, green and blue.
@@ -18,8 +19,8 @@
     std::function<void(turbo::Rgb)> onPick;
 }
 - (void)show:(turbo::Rgb)colour;
-- (void)fitLarge:(NSRect)frame;
-- (void)fitSmall:(NSRect)frame;  // the wheel alone
+- (void)rest;
+- (void)fit:(NSRect)frame large:(bool)large;  // small is the wheel alone
 @end
 
 // Rows of colours to use again.

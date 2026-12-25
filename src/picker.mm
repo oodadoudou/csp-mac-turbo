@@ -9,6 +9,7 @@
 #include "grey.h"
 #include "language.h"
 #include "log.h"
+#include "picker_layout.h"
 #include "picker_more.h"
 #include "picker_views.h"
 #include "pigment.h"
@@ -19,11 +20,12 @@ using namespace turbo;
 
 namespace {
 
-constexpr CGFloat kMargin = 10, kSide = 244, kSmallSide = 150, kRow = 26, kTrack = 20, kLabel = 44, kEnglishLabel = 64, kNumber = 30, kButton = 26, kStrip = 72;
-constexpr int kRows = 4;
+constexpr CGFloat kMargin = layout::kMargin, kRow = layout::kRow, kTrack = layout::kTrack, kLabel = 44, kEnglishLabel = 64, kNumber = 30, kButton = 26;
+constexpr int kRows = layout::kRows;
 constexpr NSTimeInterval kPoll = 1.0 / 15;
 constexpr double kNeutral = 0.002;  // below this chroma a colour has no hue of its own
 NSString *const kOrigin = @"pickerOrigin", *const kUnpinned = @"pickerUnpinned", *const kLarge = @"pickerLarge", *const kPaint = @"pickerPaint", *const kWheel = @"pickerWheel";
+NSString *const kSizes[] = {@"pickerSmallSize", @"pickerLargeSize"};
 
 Rgb widen(Rgb8 c) { return {c[0] / 255.0, c[1] / 255.0, c[2] / 255.0}; }
 Rgb8 narrow(Rgb c) { return {uint8_t(std::lround(c.r * 255)), uint8_t(std::lround(c.g * 255)), uint8_t(std::lround(c.b * 255))}; }
@@ -85,8 +87,8 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 }
 
 - (void)build {
-    _panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, kSide, kSide)
-                                        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskNonactivatingPanel
+    _panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, layout::usual(false).w, layout::usual(false).h)
+                                        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskNonactivatingPanel
                                           backing:NSBackingStoreBuffered
                                             defer:YES];
     _panel.releasedWhenClosed = NO;
@@ -118,7 +120,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     [_panel.contentView addSubview:_paint];
     _board = [self button:@selector(toggleBoard)];
     _wheel = [CSPMTWheelBoard new];
-    _strip = [[CSPMTSwatchStrip alloc] initWithFrame:NSMakeRect(kMargin, kMargin, kSide, kStrip)];
+    _strip = [CSPMTSwatchStrip new];
     [_panel.contentView addSubview:_wheel];
     [_panel.contentView addSubview:_strip];
     NSTitlebarAccessoryViewController* corner = [NSTitlebarAccessoryViewController new];
@@ -197,44 +199,58 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     [self applySize];
 }
 
-// Either board fits the same space: the plane of one lightness or the wheel. Small keeps the board and the lightness only.
+- (bool)large { return [settingsStore() boolForKey:kLarge]; }
+
+// Small keeps the board and the lightness only. Each of the two has a size of its own, which dragging an edge changes.
 - (void)applySize {
-    const bool small = ![settingsStore() boolForKey:kLarge], wheel = [settingsStore() boolForKey:kWheel];
-    const CGFloat side = small ? kSmallSide : kSide, bottom = small ? kMargin / 2 : kMargin + kStrip;
-    const int rows = small ? 1 : kRows;
-    [self resize:NSMakeSize(side + 2 * kMargin, bottom + rows * kRow + kMargin / 2 + side + kMargin / 2)];
-    _plane.frame = NSMakeRect(kMargin, bottom + rows * kRow + kMargin / 2, side, side);
+    const bool large = self.large, wheel = [settingsStore() boolForKey:kWheel];
     _plane.hidden = wheel;
     _wheel.hidden = !wheel;
-    _strip.hidden = small;
-    if (small) [_wheel fitSmall:_plane.frame];
-    else [_wheel fitLarge:NSMakeRect(kMargin, bottom, side, rows * kRow + kMargin / 2 + side)];
+    _strip.hidden = !large;
     for (int row = 0; row < kRows; ++row) {
-        const CGFloat y = bottom + (rows - 1 - row) * kRow, label = small ? 0 : inChinese() ? kLabel : kEnglishLabel;
-        const bool hidden = small ? row > 0 : wheel;
+        const bool hidden = large ? wheel : row > 0;
         _tracks[row].hidden = hidden;
-        _tracks[row].frame = NSMakeRect(kMargin + label, y + (kRow - kTrack) / 2, side - label - (small ? 0 : kNumber), kTrack);
-        _names[row].hidden = small || hidden;
-        look::put(_names[row], NSMakeRect(kMargin, y, label, kRow));
-        if (row >= int(_numbers.count)) continue;
-        _numbers[row].hidden = small || hidden;
-        look::put(_numbers[row], NSMakeRect(kMargin + side - kNumber, y, kNumber, kRow));
+        _names[row].hidden = !large || hidden;
+        if (row < int(_numbers.count)) _numbers[row].hidden = !large || hidden;
     }
-    _paint.hidden = small || wheel;
-    _panel.titleVisibility = small || hasParts() ? NSWindowTitleHidden : NSWindowTitleVisible;  // the buttons need the room
-    _paint.frame = NSMakeRect(kMargin + side - kButton, bottom + (kRow - kButton) / 2, kButton, kButton);
+    _paint.hidden = !large || wheel;
+    _panel.titleVisibility = !large || hasParts() ? NSWindowTitleHidden : NSWindowTitleVisible;  // the buttons need the room
     _board.image = wheel ? look::planeIcon() : look::wheelIcon();
     _board.toolTip = _board.accessibilityLabel = wheel ? say(@"换成明度色盘", @"Same-light colours") : say(@"换成色环", @"Colour wheel");
-    [self show:small ? @"arrow.up.left.and.arrow.down.right" : @"arrow.down.right.and.arrow.up.left" name:small ? say(@"展开", @"Expand") : say(@"缩小", @"Shrink") on:_size];
+    [self show:large ? @"arrow.down.right.and.arrow.up.left" : @"arrow.up.left.and.arrow.down.right" name:large ? say(@"缩小", @"Shrink") : say(@"展开", @"Expand") on:_size];
+    [self restoreSize];
+    [self arrange];
+}
+
+- (void)arrange {
+    const bool large = self.large;
+    const NSSize size = _panel.contentView.frame.size;
+    const layout::Parts parts = layout::arrange({size.width, size.height}, large);
+    const CGFloat side = parts.plane.w, label = !large ? 0 : inChinese() ? kLabel : kEnglishLabel, number = large ? kNumber : 0;
+    _plane.frame = look::rect(parts.plane);
+    [_wheel fit:look::rect(parts.wheel) large:large];
+    [_strip fit:look::rect(parts.swatches)];
+    for (int row = 0; row < kRows; ++row) {
+        const CGFloat y = parts.rows + ((large ? kRows : 1) - 1 - row) * kRow;
+        _tracks[row].frame = NSMakeRect(kMargin + label, y + (kRow - kTrack) / 2, side - label - number, kTrack);
+        look::put(_names[row], NSMakeRect(kMargin, y, label, kRow));
+        if (row < int(_numbers.count)) look::put(_numbers[row], NSMakeRect(kMargin + side - kNumber, y, kNumber, kRow));
+    }
+    _paint.frame = NSMakeRect(kMargin + side - kButton, parts.rows + (kRow - kButton) / 2, kButton, kButton);
     _panel.contentView.needsDisplay = YES;
 }
 
 // The title bar stays where it is, unless the window would leave the screen.
-- (void)resize:(NSSize)content {
+- (void)restoreSize {
+    const bool large = self.large;
+    NSScreen* screen = _panel.screen ?: NSScreen.mainScreen;
+    const NSSize saved = NSSizeFromString([settingsStore() stringForKey:kSizes[large]] ?: @""), room = [_panel contentRectForFrameRect:screen.visibleFrame].size;
+    const layout::Size content = layout::fitted({saved.width, saved.height}, large, {room.width, room.height}), least = layout::least(large);
     const NSRect old = _panel.frame;
-    const NSSize size = [_panel frameRectForContentRect:{NSZeroPoint, content}].size;
+    const NSSize size = [_panel frameRectForContentRect:NSMakeRect(0, 0, content.w, content.h)].size;
     const NSRect frame = {NSMakePoint(old.origin.x, NSMaxY(old) - size.height), size};
-    [_panel setFrame:{[self keep:frame on:_panel.screen ?: NSScreen.mainScreen], size} display:NO];
+    _panel.contentMinSize = NSMakeSize(least.w, least.h);
+    [_panel setFrame:{[self keep:frame on:screen], size} display:NO];
 }
 
 - (void)connect {
@@ -335,7 +351,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     const Rgb inUse = _seen && _seen->index >= 0 ? widen(_seen->index ? _seen->sub : _seen->main) : toRgb(s);
     [_wheel show:inUse];
     [_strip show:inUse];
-    for (NSView* track in _tracks) track.needsDisplay = YES;
+    for (CSPMTColourTrack* track in _tracks) [track refresh];
 }
 
 // Where it was, moved only as far as it takes to be on the screen in full.
@@ -359,7 +375,9 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     if (!visible) {
         [_timer invalidate];
         _timer = nil;
-        return [_panel orderOut:nil];
+        [_panel orderOut:nil];
+        [_plane rest];
+        return [_wheel rest];
     }
     __weak CSPMTPicker* weak = self;
     _timer = [NSTimer timerWithTimeInterval:kPoll repeats:YES block:^(NSTimer*) { [weak poll]; }];
@@ -370,7 +388,16 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     [_panel orderFront:nil];
 }
 
-- (void)windowDidMove:(NSNotification*)note { [settingsStore() setObject:NSStringFromPoint(_panel.frame.origin) forKey:kOrigin]; }
+- (void)windowDidMove:(NSNotification*)note {
+    if (_timer) [settingsStore() setObject:NSStringFromPoint(_panel.frame.origin) forKey:kOrigin];  // not while it is being built
+}
+- (void)windowDidResize:(NSNotification*)note { [self arrange]; }
+- (void)windowDidEndLiveResize:(NSNotification*)note {
+    [self arrange];
+    [settingsStore() setObject:NSStringFromSize(_panel.contentView.frame.size) forKey:kSizes[self.large]];
+    [self windowDidMove:note];
+}
+- (BOOL)windowShouldZoom:(NSWindow*)window toFrame:(NSRect)frame { return NO; }  // a double click on the title bar
 - (BOOL)windowShouldClose:(NSWindow*)window { return choose("picker", false), NO; }
 @end
 
