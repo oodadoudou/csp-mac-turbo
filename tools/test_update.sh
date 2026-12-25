@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
-trap 'kill $server 2>/dev/null; wait $server 2>/dev/null; chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
+trap 'kill $server 2>/dev/null; wait $server 2>/dev/null || true; chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
 swiftc -parse-as-library app/{Updater,SHA256Sum}.swift tools/update_test.swift -o "$tmp/update_test" &
 
 app() {  # app <folder> <version> <identifier>
