@@ -26,14 +26,16 @@ struct Row {
     }
 };
 
+constexpr uint64_t kPage = turbo::address::tipSolid & ~0x3fffull;
+
 int main(int argc, char** argv) {
     if (argc < 3) return 2;
     char* image = loadImage(argv[1]);
-    const auto solid = reinterpret_cast<void (*)(void*, int, int, int, unsigned)>(image + (0x102447cc4 - kBase));
-    const auto neighbour = reinterpret_cast<void* (*)(void*)>(image + (0x1035ccf44 - kBase));
+    const auto solid = reinterpret_cast<void (*)(void*, int, int, int, unsigned)>(image + (turbo::address::tipSolid - kBase));
+    const auto neighbour = reinterpret_cast<void* (*)(void*)>(image + (turbo::address::planePixels - kBase));
     const auto run = [&] { Row r; solid(r.self, 0, 255, 0, 0x3000); return r.px; };
     const auto before = run();
-    const std::vector<char> untouched(image + (0x102444000 - kBase), image + (0x102448000 - kBase));
+    const std::vector<char> untouched(image + (kPage - kBase), image + (kPage - kBase) + 0x4000);
 
     void* h = dlopen(argv[2], RTLD_NOW);
     if (!h) return puts(dlerror()), 1;
@@ -49,14 +51,14 @@ int main(int argc, char** argv) {
     wrong[8] ^= 1;
     mprotect(image, 0x4000, PROT_READ | PROT_EXEC);
 
-    check(activate(mh), "bundle activates on CSP 5.0.4 code");
-    check(memcmp(untouched.data(), image + (0x102444000 - kBase), 0x4000) != 0, "code page is redirected");
+    check(activate(mh), "bundle activates on CSP's code");
+    check(memcmp(untouched.data(), image + (kPage - kBase), 0x4000) != 0, "code page is redirected");
     Dl_info info{};
-    const auto slot = at<void*>(image, 0x104ca3800 - kBase + 16);
+    const auto slot = at<void*>(image, turbo::address::slots - kBase + 16);
     check(dladdr(slot, &info) && strstr(info.dli_fname, "CSPMacTurbo"), "entry goes to the bundle");
     check(run() == before, "accelerated result equals CSP's");
     enable(false);
-    check(at<void*>(image, 0x104ca3800 - kBase + 16) != slot, "switching off restores CSP's code");
+    check(at<void*>(image, turbo::address::slots - kBase + 16) != slot, "switching off restores CSP's code");
     check(run() == before, "CSP's code still runs through the trampoline");
     enable(true);
     Row r;

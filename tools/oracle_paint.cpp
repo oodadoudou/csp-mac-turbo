@@ -91,7 +91,7 @@ struct TextureScene {
 static uint32_t coverage() { const auto k = pick(6); return k == 0 ? 0 : k == 1 ? 0x8000 : k == 2 ? pick(8) : pick(0x8001); }
 
 static bool verifyTexture() {
-    const auto csp = csp::function<int (*)(void*, int, int, int)>(0x102499e5c);
+    const auto csp = csp::function<int (*)(void*, int, int, int)>(address::texturePixel);
     long pixels = 0;
     for (int round = 0; round < 4000; ++round) {
         TextureScene t(1 + pick(200), 1 + pick(200));
@@ -212,9 +212,9 @@ struct Kernel {
     PaintFn ours;
     bool colours;
 };
-static const Kernel kKernels[] = {{"normal, any effect", 0x10241b2fc, paintNormal, false},
-                                  {"normal, colour per pixel", 0x10241ada0, paintNormalColours, true},
-                                  {"multiply", 0x10241bec8, paintMultiply, true}};
+static const Kernel kKernels[] = {{"normal, any effect", address::paintNormal, paintNormal, false},
+                                  {"normal, colour per pixel", address::paintNormalColours, paintNormalColours, true},
+                                  {"multiply", address::paintMultiply, paintMultiply, true}};
 
 struct Scene {
     int x, y, w, h;
@@ -233,7 +233,8 @@ struct Scene {
         edge.mask.lock({x, y, x + w, y + h}, at<int>(edge.raw, 0x28));
         at<void*>(self, 0x8) = texture.raw;
         at<int>(self, 0x1ac) = everything || pick(2);
-        at<void*>(self, 0x38) = everything || pick(2) ? edge.raw : nullptr;
+        const bool takesEdge = !layout::edgeApart || k.ours == paintMultiply;  // since 5.1 normal strokes with an edge have code of their own
+        at<void*>(self, 0x38) = takesEdge && (everything || pick(2)) ? edge.raw : nullptr;
         at<void*>(self, 0x60) = dst.block;
         at<void*>(self, 0x78) = everything || pick(4) ? bak.block : nullptr;
         at<void*>(self, 0x150) = !everything && pick(2) ? selection.block : nullptr;
@@ -241,7 +242,7 @@ struct Scene {
         at<void*>(self, 0x168) = k.colours && (k.ours == paintNormalColours || (!everything && pick(3))) ? colours.block : nullptr;
         at<uint32_t>(self, 0x1a0) = everything || pick(4) != 0;
         at<uint32_t>(self, 0x1a4) = pick(3) ? pick(0x8001) : 0x8000;
-        for (const int o : {0x1c8, 0x1cc, 0x1d0}) at<uint32_t>(self, o) = pick(256);
+        for (const int o : {0x1c8, 0x1cc, 0x1d0}) at<uint32_t>(self, csp::inCompositor(o)) = pick(256);
         if (everything) texture.settings(1), at<int>(texture.raw, 0x4c) = 512;
     }
     void run(PaintFn f) {
@@ -288,12 +289,12 @@ int main(int argc, char** argv) {
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
     char* image = loadImage(argv[1]);
     csp::g_image = image;
-    patchJump(image, 0x1035cced4, reinterpret_cast<const void*>(&standInSeek));
-    patchJump(image, 0x103b13850, reinterpret_cast<const void*>(static_cast<void (*)(void*)>(&::operator delete)));
-    patchJump(image, 0x103b13880, reinterpret_cast<const void*>(static_cast<void* (*)(size_t)>(&::operator new)));
-    patchJump(image, 0x103b15a94, reinterpret_cast<const void*>(&memcpy));
-    g_cspEdgeDistance = csp::function<EdgeDistanceFn>(0x10245eed0);
-    g_cspPaint = {csp::function<PaintFn>(0x10241b2fc), csp::function<PaintFn>(0x10241ada0), csp::function<PaintFn>(0x10241bec8)};
+    patchJump(image, address::iteratorSeek, reinterpret_cast<const void*>(&standInSeek));
+    patchJump(image, address::freeMemory, reinterpret_cast<const void*>(static_cast<void (*)(void*)>(&::operator delete)));
+    patchJump(image, address::getMemory, reinterpret_cast<const void*>(static_cast<void* (*)(size_t)>(&::operator new)));
+    patchJump(image, address::copyMemory, reinterpret_cast<const void*>(&memcpy));
+    g_cspEdgeDistance = csp::function<EdgeDistanceFn>(address::edgeDistance);
+    g_cspPaint = {csp::function<PaintFn>(address::paintNormal), csp::function<PaintFn>(address::paintNormalColours), csp::function<PaintFn>(address::paintMultiply)};
     bool ok = verifyTexture();
     ok &= verifyDistance();
     for (const Kernel& k : kKernels) ok &= verifyKernel(k, csp::function<PaintFn>(k.address));

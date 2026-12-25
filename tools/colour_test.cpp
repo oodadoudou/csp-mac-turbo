@@ -6,13 +6,54 @@
 #include <vector>
 
 #include "../src/colour.h"
+#include "../src/hsv.h"
+#include "../src/pigment.h"
 
 using namespace turbo;
 static int g_failures = 0;
 static void check(bool ok, const char* what, double value) { printf("%s  %s (%.4g)\n", ok ? "PASS" : "FAIL", what, value); g_failures += !ok; }
 static int byte(double v) { return int(std::lround(v * 255)); }
+static int apart(Rgb a, Rgb b) { return std::max({std::abs(byte(a.r) - byte(b.r)), std::abs(byte(a.g) - byte(b.g)), std::abs(byte(a.b) - byte(b.b))}); }
+
+static void checkWheel() {
+    int there = 0, wheel = 0, shown = 0;
+    double hue = 0;
+    constexpr int side = 376;
+    std::vector<uint8_t> image(side * side * 4);
+    for (int r = 0; r <= 255; r += 15)
+        for (int g = 0; g <= 255; g += 15)
+            for (int b = 0; b <= 255; b += 15) {
+                const Rgb c{r / 255.0, g / 255.0, b / 255.0};
+                const Hsv v = hsvOf(c, {0.3, 0.6, 0});
+                there = std::max(there, apart(rgbOf(v), c));
+                wheel = std::max(wheel, apart(rgbOf(triangleAt(spotOf(v), v.h)), c));
+                hue = std::max(hue, std::fabs(std::remainder(ringHueAt(ringSpot(v.h)) - v.h, 1)));
+            }
+    check(there == 0, "HSV gives every colour back, worst difference", there);
+    check(wheel == 0, "the triangle gives back the colour it marks, worst difference", wheel);
+    check(hue < 1e-9, "the ring gives back the hue it marks, turns", hue);
+    const Hsv black = hsvOf({0, 0, 0}, {0.3, 0.6, 1}), grey = hsvOf({0.5, 0.5, 0.5}, {0.3, 0.6, 1});
+    check(black.h == 0.3 && black.s == 0.6 && grey.h == 0.3, "black and grey keep the hue chosen before", black.h);
+    const Hsv far = triangleAt({5, 0.5}, 0.3);
+    check(far.s > 0.999 && far.v > 0.999, "a drag past a corner stays on the corner", far.s);
+    const auto start = std::chrono::steady_clock::now();
+    drawTriangle(0.7, side, image.data());
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    for (int row = 0; row < side; row += 3)
+        for (int column = 0; column < side; column += 3) {
+            const Spot s{(column + 0.5) / side, 1 - (row + 0.5) / side};
+            const Hsv v = triangleAt(s, 0.7);
+            const Spot back = spotOf(v);
+            if (std::hypot(back.x - s.x, back.y - s.y) > 1e-6) continue;  // outside the triangle
+            const uint8_t* p = &image[(row * side + column) * 4];
+            shown = std::max(shown, apart(rgbOf(v), {p[0] / 255.0, p[1] / 255.0, p[2] / 255.0}));
+        }
+    check(shown <= 1, "the triangle shows the colour that is picked, worst difference", shown);
+    check(ms < 8, "one triangle is drawn well within a frame, ms", ms);
+}
 
 int main() {
+    checkWheel();
     double back = 0, inside = 0, outside = -1;
     for (int r = 0; r <= 255; r += 15)
         for (int g = 0; g <= 255; g += 15)
@@ -44,6 +85,28 @@ int main() {
     check(std::fabs(grey.light - 50) < 0.05, "L* of mid grey", grey.light);
     const Rgb half = mix({0, 0, 0}, {1, 1, 1}, 0.5);
     check(std::fabs(half.r - half.b) < 1e-3, "black and white mix to a neutral grey", half.r - half.b);
+
+    // expected values: spectral.js 3.0.0
+    struct Paint {
+        int from[3], to[3];
+        double t;
+        int result[3];
+    };
+    static const Paint kPaints[] = {
+        {{26, 64, 191}, {250, 217, 26}, 0.5, {94, 158, 70}},     // blue and yellow give green
+        {{204, 26, 26}, {26, 64, 191}, 0.25, {134, 40, 36}},
+        {{232, 181, 154}, {74, 111, 176}, 0.8, {80, 118, 173}},
+        {{0, 0, 0}, {255, 255, 255}, 0.5, {166, 166, 166}},
+        {{0, 0, 0}, {0, 0, 0}, 0.5, {0, 0, 0}},
+        {{26, 64, 191}, {250, 217, 26}, 0, {26, 64, 191}},
+        {{26, 64, 191}, {250, 217, 26}, 1, {250, 217, 26}},
+    };
+    int off = 0;
+    for (const Paint& p : kPaints) {
+        const Rgb c = mixPaint({p.from[0] / 255.0, p.from[1] / 255.0, p.from[2] / 255.0}, {p.to[0] / 255.0, p.to[1] / 255.0, p.to[2] / 255.0}, p.t);
+        off = std::max({off, std::abs(byte(c.r) - p.result[0]), std::abs(byte(c.g) - p.result[1]), std::abs(byte(c.b) - p.result[2])});
+    }
+    check(off <= 1, "paint mixes like spectral.js, worst difference", off);
 
     constexpr int side = 488;
     const Plane plane(side);

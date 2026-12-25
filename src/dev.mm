@@ -132,7 +132,7 @@ void checkedTip(void* self, int left, int right, int y, unsigned opacity) {
     Verdict& v = g_verdicts[I];
     const auto ours = callable<Tip>(v.ours);
     if (!g_check || right < left) return ours(self, left, right, y, opacity);
-    constexpr size_t kState = 0x300;  // tips also advance their sampling position inside the plotter
+    constexpr size_t kState = 0x300, kSteps = csp::inPlotter(0x208);  // tips also advance their sampling position inside the plotter
     auto* state = static_cast<uint8_t*>(self);
     auto* row = csp::at<uint8_t*>(csp::at<void*>(self, 0x148), 0x58);
     const size_t n = size_t(right - left + 1) * 2;
@@ -140,9 +140,9 @@ void checkedTip(void* self, int left, int right, int y, unsigned opacity) {
     reinterpret_cast<Tip>(original(v.name))(self, left, right, y, opacity);
     const Bytes row1(row, row + n), state1(state, state + kState);
     memcpy(row, row0.data(), n);
-    memcpy(state + 0x208, state0.data() + 0x208, 0x20);
+    memcpy(state + kSteps, state0.data() + kSteps, 0x20);
     ours(self, left, right, y, opacity);
-    note(v, long(n / 2), !memcmp(row, row1.data(), n) && !memcmp(state + 0x208, state1.data() + 0x208, 0x20));
+    note(v, long(n / 2), !memcmp(row, row1.data(), n) && !memcmp(state + kSteps, state1.data() + kSteps, 0x20));
 }
 
 template <int... I>
@@ -360,9 +360,9 @@ void hashCanvas() {
     void* surface = g_canvas;
     if (!surface) return logf("canvas: nothing painted yet");
     alignas(16) char it[0x140] = {};
-    csp::function<void (*)(void*, void*)>(0x1035ccc20)(it, surface);
-    const csp::Rect all = {0, 0, csp::function<int (*)(void*)>(0x1035c6a2c)(surface), csp::function<int (*)(void*)>(0x1035c6a34)(surface)};
-    csp::function<void (*)(void*, int, const csp::Rect*)>(0x1035cce08)(it, 0, &all);
+    csp::function<void (*)(void*, void*)>(address::iteratorInit)(it, surface);
+    const csp::Rect all = {0, 0, csp::function<int (*)(void*)>(address::surfaceWidth)(surface), csp::function<int (*)(void*)>(address::surfaceHeight)(surface)};
+    csp::function<void (*)(void*, int, const csp::Rect*)>(address::iteratorLock)(it, 0, &all);
     uint64_t hash = 14695981039346656037ull;
     long opaque = 0;
     const auto add = [&](const uint8_t* p, long n) {
@@ -384,7 +384,7 @@ void hashCanvas() {
         }
         y = next;
     }
-    csp::function<void (*)(void*)>(0x1035ccd68)(it);
+    csp::function<void (*)(void*)>(address::iteratorEnd)(it);
     logf("canvas %dx%d hash %016llx, %ld bytes set", all.right, all.bottom, hash, opaque);
 }
 
@@ -401,6 +401,13 @@ void on(const char* name, void (^action)()) {
     int token;
     const std::string full = std::string("local.csp-mac-turbo.") + name;
     notify_register_dispatch(full.c_str(), &token, dispatch_get_main_queue(), ^(int) { action(); });
+}
+
+void listViews(NSView* view, int depth) {
+    const NSRect r = view.frame;
+    logf("%*s%s %g,%g %gx%g%s%s%s", depth * 2, "", object_getClassName(view), r.origin.x, r.origin.y, r.size.width, r.size.height, view.hidden ? " hidden" : "",
+         view.layer ? " layer " : "", view.layer ? object_getClassName(view.layer) : "");
+    for (NSView* child in view.subviews) listViews(child, depth + 1);
 }
 
 void setMode(bool ours) {
@@ -454,6 +461,14 @@ void start(const mach_header_64* csp) {
     on("hash", ^{ hashCanvas(); });
     on("undo", ^{ pressUndo(NSApp.mainMenu); });
     on("bench", ^{ runBench(); });
+    on("views", ^{
+        logf("%lu windows, %lu ordered, key %p main %p", NSApp.windows.count, NSApp.orderedWindows.count, NSApp.keyWindow, NSApp.mainWindow);
+        for (NSWindow* window in NSApp.windows) {
+            logf("window %ld %s visible %d", window.windowNumber, object_getClassName(window), window.visible);
+            if (window.visible) listViews(window.contentView, 0);
+        }
+        for (NSWindow* window in NSApp.orderedWindows) logf("ordered %ld %s", window.windowNumber, object_getClassName(window));
+    });
 }
 
 }  // namespace turbo::dev

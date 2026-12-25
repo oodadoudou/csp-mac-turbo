@@ -24,7 +24,7 @@ namespace {
 
 using csp::at;
 using csp::Cursor;
-constexpr int kCompositorSize = 0x1e0, kTextureSize = 0xa0, kEdgeSize = 0x168;
+constexpr int kCompositorSize = layout::compositorSize, kTextureSize = 0xa0, kEdgeSize = layout::edgeSize;
 constexpr int kMaxShares = 32;
 constexpr long kSmall = 200 * 200;  // not worth waking anybody
 constexpr int kDst = 0x60, kBackup = 0x78, kSelection = 0x150, kMask = 0x160, kColours = 0x168;
@@ -84,7 +84,7 @@ struct Compositor {
 
     // Prepared strokes bring more state along; they stay with CSP.
     bool shareable() const {
-        if (at<int>(raw, 0x190) || !part(kDst) || !part(kMask)) return false;
+        if (at<int>(raw, 0x190) || csp::Composite{raw}.otherEdge() || !part(kDst) || !part(kMask)) return false;
         for (const int iterator : kIterators)
             if (!Cursor::copyable(part(iterator))) return false;
         for (const int texture : {kTexture, kSecondTexture})

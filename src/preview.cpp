@@ -23,13 +23,13 @@ constexpr int64_t kRestMs = 200;    // CSP's own delay after a change
 constexpr int64_t kBudgetMs = 40;   // what is left after this continues on CSP's timer
 constexpr int kPixelsPerBand = 6000;
 
-int64_t nowMs() { return function<int64_t (*)()>(0x10307689c)(); }
+int64_t nowMs() { return function<int64_t (*)()>(address::milliseconds)(); }
 
 struct Dialog {
     void* raw;
     bool scheduled() const { return at<int>(raw, 0xe8) != 0; }
     int64_t& changedAt() const { return at<int64_t>(raw, 0xf0); }
-    bool step() const { return function<int (*)(void*)>(0x102a1e208)(raw) != 0; }
+    bool step() const { return function<int (*)(void*)>(address::previewStep)(raw) != 0; }
 };
 
 // boost::shared_ptr as CSP hands it out.
@@ -38,7 +38,7 @@ struct Shared {
     void* count = nullptr;
     Shared() = default;
     Shared(const Shared&) = delete;
-    ~Shared() { function<void (*)(void*)>(0x100010664)(&count); }
+    ~Shared() { function<void (*)(void*)>(address::releaseShared)(&count); }
 };
 
 struct Point {
@@ -48,7 +48,7 @@ struct Point {
 struct Layers {
     int *begin = nullptr, *end = nullptr, *capacity = nullptr;
     ~Layers() {
-        if (begin) function<void (*)(void*)>(0x103b13850)(begin);
+        if (begin) function<void (*)(void*)>(address::freeMemory)(begin);
     }
 };
 
@@ -57,8 +57,8 @@ struct Plane {
     long step, pitch;
 };
 Plane alpha(void* it) { return {at<uint8_t*>(it, 0x58), at<int>(it, 0x9c), at<int>(it, 0xa0)}; }
-bool seek(void* it, int x, int y) { return function<int (*)(void*, int, int)>(0x1035cced4)(it, x, y) != 0; }
-bool isColour(void* it) { return function<int (*)(void*)>(0x1035ccf88)(it) == 1 && (function<int (*)(void*)>(0x1035ccfb0)(it) & 0x20); }
+bool seek(void* it, int x, int y) { return function<int (*)(void*, int, int)>(address::iteratorSeek)(it, x, y) != 0; }
+bool isColour(void* it) { return function<int (*)(void*)>(address::pixelKind)(it) == 1 && (function<int (*)(void*)>(address::pixelFlags)(it) & 0x20); }
 
 struct HsvFilter {
     void* raw;
@@ -75,10 +75,10 @@ struct HsvFilter {
 void shiftTile(const HsvFilter& filter, void* layer, void* selection, int width, int height) {
     const Plane cover = alpha(layer), mask = selection ? alpha(selection) : Plane{};
     uint8_t* const colours = at<uint8_t*>(layer, 0x60);
-    const long step = function<int (*)(void*)>(0x1035ccfa0)(layer), pitch = function<int (*)(void*)>(0x1035ccfa8)(layer);
+    const long step = function<int (*)(void*)>(address::colourStep)(layer), pitch = function<int (*)(void*)>(address::colourPitch)(layer);
     const int h = filter.hue(), s = filter.saturation(), v = filter.value();
-    const auto whole = function<void (*)(uint8_t*, uint8_t*, uint8_t*, int, int, int)>(0x1024a7024);
-    const auto partial = function<void (*)(uint8_t*, uint8_t*, uint8_t*, int, int, int, int)>(0x102a639cc);
+    const auto whole = function<void (*)(uint8_t*, uint8_t*, uint8_t*, int, int, int)>(address::hsvWhole);
+    const auto partial = function<void (*)(uint8_t*, uint8_t*, uint8_t*, int, int, int, int)>(address::hsvPartial);
     forEachBand(height, width, kPixelsPerBand, [&](int first, int end) {
         for (long y = first; y < end; ++y) {
             const uint8_t* a = cover.pixels + y * cover.pitch;
@@ -94,20 +94,20 @@ void shiftTile(const HsvFilter& filter, void* layer, void* selection, int width,
 }
 
 void shiftLayer(const HsvFilter& filter, int id, const csp::Rect& rect) {
-    const Point origin = function<Point (*)(void*, int)>(0x102be211c)(filter.handler(), id);
-    const Shared layer = function<Shared (*)(void*, int)>(0x102be2360)(filter.handler(), id);
-    const bool selected = function<int (*)(void*)>(0x102be1d2c)(filter.handler()) != 0;
+    const Point origin = function<Point (*)(void*, int)>(address::hsvOrigin)(filter.handler(), id);
+    const Shared layer = function<Shared (*)(void*, int)>(address::hsvLayer)(filter.handler(), id);
+    const bool selected = function<int (*)(void*)>(address::hsvSelected)(filter.handler()) != 0;
     const int width = rect.right - rect.left, height = rect.bottom - rect.top;
     if (selected) {
-        const Point at = function<Point (*)(void*)>(0x102be1d74)(filter.handler());
-        const Shared selection = function<Shared (*)(void*)>(0x102be1dd4)(filter.handler());
+        const Point at = function<Point (*)(void*)>(address::hsvSelectionAt)(filter.handler());
+        const Shared selection = function<Shared (*)(void*)>(address::hsvSelection)(filter.handler());
         if (!seek(selection.object, rect.left - at.x, rect.top - at.y) || !seek(layer.object, rect.left - origin.x, rect.top - origin.y)) return;
         if (isColour(layer.object)) shiftTile(filter, layer.object, selection.object, width, height);
     } else {
         if (!seek(layer.object, rect.left - origin.x, rect.top - origin.y)) return;
         if (isColour(layer.object)) shiftTile(filter, layer.object, nullptr, width, height);
     }
-    function<void (*)(void*, int, const csp::Rect*)>(0x102be2650)(filter.handler(), id, &rect);
+    function<void (*)(void*, int, const csp::Rect*)>(address::hsvTouched)(filter.handler(), id, &rect);
 }
 
 // Curves and levels have a window of their own, built alike: "changed" starts the 200 ms, "tick" works for up to 50 ms
@@ -144,8 +144,8 @@ int curveDialog(void* filter, void* parent, void* a, void* b) {
 void curvePoint(void* view, uint64_t mouse, void* area) {
     g_cspCurvePoint(view, mouse, area);
     if (!g_curveDialogs) return;
-    const int changedId = function<int (*)(void*)>(0x1020e6f4c)(function<void*>(0x104c8e6a0));
-    function<void (*)(void*, int)>(0x10215ed04)(view, changedId);
+    const int changedId = function<int (*)(void*)>(address::messageNumber)(function<void*>(address::curveMoved));
+    function<void (*)(void*, int)>(address::sendMessage)(view, changedId);
 }
 
 int curveChanged(void* panel) { return changed(g_cspCurveChanged, g_cspCurveTick, panel); }
@@ -172,17 +172,17 @@ int hsvStep(void* raw) {
     if (filter.done() >= filter.steps()) return 0;
     if (filter.restarted()) {
         filter.restarted() = 0;
-        function<void (*)(void*)>(0x102bdfc9c)(filter.handler());
+        function<void (*)(void*)>(address::hsvPrepare)(filter.handler());
     }
-    if (filter.tile() < function<int (*)(void*)>(0x102be2d60)(filter.handler())) {
-        const csp::Rect rect = function<csp::Rect (*)(void*, int)>(0x102be30e8)(filter.handler(), filter.tile());
+    if (filter.tile() < function<int (*)(void*)>(address::hsvTiles)(filter.handler())) {
+        const csp::Rect rect = function<csp::Rect (*)(void*, int)>(address::hsvTile)(filter.handler(), filter.tile());
         Layers layers;
-        function<void (*)(void*, Layers*, int)>(0x102be3140)(filter.handler(), &layers, filter.tile());
+        function<void (*)(void*, Layers*, int)>(address::hsvLayers)(filter.handler(), &layers, filter.tile());
         for (const int* id = layers.begin; id != layers.end; ++id) shiftLayer(filter, *id, rect);
         ++filter.tile();
     }
     const bool more = ++filter.done() < filter.steps();
-    if (!more) function<void (*)(void*)>(0x102be2cfc)(filter.handler());
+    if (!more) function<void (*)(void*)>(address::hsvDone)(filter.handler());
     return more;
 }
 

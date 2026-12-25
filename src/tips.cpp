@@ -121,12 +121,12 @@ struct ImageTip {
 
     explicit ImageTip(void* self)
         : pixels(at<const uint8_t*>(self, 0x238)),
-          maxU(vdupq_n_s32(at<int>(self, 0x200))),
-          maxV(vdupq_n_s32(at<int>(self, 0x204))),
+          maxU(vdupq_n_s32(at<int>(self, csp::inPlotter(0x200)))),
+          maxV(vdupq_n_s32(at<int>(self, csp::inPlotter(0x204)))),
           strideU(vdupq_n_s32(at<int>(self, 0x244))),
           strideV(vdupq_n_s32(at<int>(self, 0x240))),
-          clampU(at<int>(self, 0x22c) != 0),
-          clampV(at<int>(self, 0x230) != 0) {}
+          clampU(at<int>(self, csp::inPlotter(0x22c)) != 0),
+          clampV(at<int>(self, csp::inPlotter(0x230)) != 0) {}
 };
 
 inline int32x4_t limit(int32x4_t v, int32x4_t max, bool clamp, uint32x4_t& valid) {
@@ -180,12 +180,12 @@ struct NearestRow {
 
     explicit NearestRow(void* s)
         : self(s), tip(s), opacity(at<uint32_t>(s, 0x1e4)),
-          w{at<uint32_t>(s, 0x208), at<uint32_t>(s, 0x20c), at<uint32_t>(s, 0x210), at<uint32_t>(s, 0x214)} {}
+          w{at<uint32_t>(s, csp::inPlotter(0x208)), at<uint32_t>(s, csp::inPlotter(0x20c)), at<uint32_t>(s, csp::inPlotter(0x210)), at<uint32_t>(s, csp::inPlotter(0x214))} {}
     Wide operator()(int i) const {
         const uint32x4_t a = sample4(tip, w.us(i), w.vs(i)), b = sample4(tip, w.us(i + 4), w.vs(i + 4));
         return {divide<7>(vmulq_n_u32(a, opacity)), divide<7>(vmulq_n_u32(b, opacity))};
     }
-    void finish(int count) const { store(self, 0x208, w, count); }
+    void finish(int count) const { store(self, csp::inPlotter(0x208), w, count); }
     static void store(void* self, long at0, const Walk& w, int count) {
         at<uint32_t>(self, at0) = w.u + uint32_t(count) * w.du;
         at<uint32_t>(self, at0 + 4) = w.v + uint32_t(count) * w.dv;
@@ -199,7 +199,7 @@ struct SmoothRow {
     Walk top, bottom;
 
     explicit SmoothRow(void* s)
-        : self(s), tip(s), opacity(at<uint32_t>(s, 0x1e4)), top(line(s, 0x208, 0x210)), bottom(line(s, 0x218, 0x220)) {}
+        : self(s), tip(s), opacity(at<uint32_t>(s, 0x1e4)), top(line(s, csp::inPlotter(0x208), csp::inPlotter(0x210))), bottom(line(s, csp::inPlotter(0x218), csp::inPlotter(0x220))) {}
     // Each pixel advances both sample lines by two half steps.
     static Walk line(void* s, long p, long d) {
         return {at<uint32_t>(s, p), at<uint32_t>(s, p + 4), at<uint32_t>(s, d) * 2, at<uint32_t>(s, d + 4) * 2};
@@ -210,8 +210,8 @@ struct SmoothRow {
         return {divide<9>(vmulq_n_u32(a, opacity)), divide<9>(vmulq_n_u32(b, opacity))};
     }
     void finish(int count) const {
-        NearestRow::store(self, 0x208, top, count);
-        NearestRow::store(self, 0x218, bottom, count);
+        NearestRow::store(self, csp::inPlotter(0x208), top, count);
+        NearestRow::store(self, csp::inPlotter(0x218), bottom, count);
     }
 };
 
@@ -240,7 +240,7 @@ struct Bitmap {
 template <class Row>
 void imageTipFull(void* self, int left, int right, int y, ImageTipFn csp) {
     // Coloured tips and tips stored as tiles are left to CSP.
-    if (!at<int>(self, 0x90) || at<int>(self, 0x228) & 0x30) return csp(self, left, right, y);
+    if (!at<int>(self, 0x90) || at<int>(self, csp::inPlotter(0x228)) & 0x30) return csp(self, left, right, y);
     const int count = right - left + 1;
     if (count <= 0) return;
     const Row row(self);

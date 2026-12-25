@@ -267,7 +267,8 @@ void paint(const csp::Composite& c, const csp::Rect& rc, bool usesColours, Setti
     const csp::Block bak = c.backup(), colours = c.colours();
     const bool hasBackup = bak && bak.plane0();
     s.writesAlpha = c.writesAlpha() != 0;
-    s.restoreEmpty = s.restoreEmpty && hasBackup && s.writesAlpha;
+    const bool alwaysRestores = layout::edgeApart && c.edge();  // since 5.1, even where transparency is locked
+    s.restoreEmpty = s.restoreEmpty && hasBackup && (s.writesAlpha || alwaysRestores);
     const bool perPixel = usesColours && colours && colours.plane1();
     Tile tile{c, rc, c.dst(), hasBackup ? bak : c.dst(), c.mask(), colours, c.selection(), s, c.texture(), nullptr, {}, false, perPixel,
               usesColours && !perPixel && !std::is_same_v<Mode, Multiply>};  // CSP starts from zero here
@@ -293,7 +294,7 @@ void paint(const csp::Composite& c, const csp::Rect& rc, bool usesColours, Setti
 }
 
 bool covered(const csp::Composite& c, const csp::Rect& rc) {
-    return rc.right - rc.left <= kMaxWidth && !c.mixesSecondBrush() && c.mask() && c.mask().plane0() &&
+    return rc.right - rc.left <= kMaxWidth && !c.mixesSecondBrush() && !c.otherEdge() && c.mask() && c.mask().plane0() &&
            std::max({c.red(), c.green(), c.blue()}) <= 255 && c.opacity() <= kOne;
 }
 

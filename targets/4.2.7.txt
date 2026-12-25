@@ -1,0 +1,83 @@
+# CLIP STUDIO PAINT 4.2.7, Apple Silicon
+version 4.2.7
+uuid AA0679A2-EDE9-310C-AE4C-23D7F613A97D
+slots 0x105157c00
+
+# Function entries that get redirected.
+compositeNormalOpaque 0x10284ce30
+compositeNormal 0x10284cb74
+tipSolid 0x102879bc8
+tipRound 0x102879a80
+tipRoundRotated 0x10287998c
+tipImageNearest 0x10287c808
+tipImageSmooth 0x10287c710
+tipImageNearestFull 0x10287c5a0
+tipImageSmoothFull 0x10287c418
+paintNormal 0x10284c758
+paintNormalColours 0x10284c1f4
+paintMultiply 0x10284d334
+edgeDistance 0x102890640
+texturePixel 0x1028ce8c0
+jobDab 0x102866670
+jobComposite 0x102866904
+waitForWorker 0x1028664e8
+compositeTiles 0x102845a0c
+warpFieldNearest 0x1029a77fc
+warpFieldSmooth 0x1029a6f90
+warpImageNearest 0x1029abc18
+warpImageSmooth 0x1029ab740
+previewEvent 0x102e4b514
+curveChanged 0x100e72c88
+curveTick 0x100e736a0
+levelsChanged 0x10095f6e8
+levelsTick 0x100960c30
+curveDialog 0x100e7222c
+curvePoint 0x10355a810
+dabSpan 0x102875fec
+dabTipSpan 0x102876e9c
+dabSoftRound 0x1028741dc
+dabHardRound 0x1028744f4
+dabTip 0x102875b30
+dabUprightTip 0x1028751ac
+placeDab 0x102880ef8
+
+# Called or read, not redirected.
+use colourState 0x105145df8
+use colourRead 0x10352d3ac
+use colourWrite 0x100cb70dc
+use colourMayChange 0x100c81550
+use dialogIsOpen 0x1025a5440
+use surfaceWidth 0x103a04dac
+use surfaceHeight 0x103a04db4
+use iteratorInit 0x103a0b65c
+use iteratorLock 0x103a0b834
+use iteratorSeek 0x103a0b900
+use iteratorEnd 0x103a0b794
+use pixelKind 0x103a0b9b8
+use pixelFlags 0x103a0b9e0
+use colourStep 0x103a0b9d0
+use colourPitch 0x103a0b9d8
+use planePixels 0x103a0b974
+use releaseShared 0x100011d70
+use freeMemory 0x103f660d0
+use getMemory 0x103f66100
+use copyMemory 0x103f683c8
+use dabMix 0x10287347c
+use edgeApply 0x102890368
+use edgeNoise 0x10490b700
+use callWorker 0x1005a75d8
+use dragLoop 0x10246e55c
+use milliseconds 0x10347a330
+use previewStep 0x102e4bce4
+use messageNumber 0x10253f910
+use curveMoved 0x105145e00
+use sendMessage 0x1025b9040
+
+# The parts of a window that the grey view looks for.
+use windowTable 0x104e076e0
+use documentsTable 0x104e6ffe0
+use canvasTable 0x104e26078
+# How CSP lays out its data; see src/csp_layout.h.
+layout compositorSize 0x1e0
+layout edgeSize 0x168
+layout colourSlot 0x58

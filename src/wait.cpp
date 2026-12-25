@@ -23,7 +23,7 @@ struct Worker {
     bool busy() const {
         return __atomic_load_n(&at<int>(raw, 0x178), __ATOMIC_ACQUIRE) || __atomic_load_n(&at<int>(raw, 0x17c), __ATOMIC_ACQUIRE);
     }
-    void call() const { csp::function<void (*)(void*)>(0x1005a2ea8)(signal()); }
+    void call() const { csp::function<void (*)(void*)>(address::callWorker)(signal()); }
     // Work that is waiting while the worker is asleep means that it missed the first call.
     void callIfAsleep() const {
         if (pthread_mutex_trylock(mutex())) return;

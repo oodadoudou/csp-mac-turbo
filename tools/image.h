@@ -20,9 +20,14 @@ inline char* loadImage(const char* path) {
     if (fd < 0 || fstat(fd, &st)) { perror(path); exit(1); }
     auto* file = static_cast<char*>(mmap(nullptr, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0));
     const auto* mh = reinterpret_cast<mach_header_64*>(file);
-    constexpr size_t span = 0x4ca4000;
-    auto* mem = static_cast<char*>(mmap(nullptr, span, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0));
     const char* lc = file + sizeof *mh;
+    size_t span = 0;
+    for (uint32_t i = 0; i < mh->ncmds; ++i, lc += reinterpret_cast<const load_command*>(lc)->cmdsize) {
+        const auto* seg = reinterpret_cast<const segment_command_64*>(lc);
+        if (seg->cmd == LC_SEGMENT_64 && !strcmp(seg->segname, "__LINKEDIT")) span = seg->vmaddr - kBase;
+    }
+    auto* mem = static_cast<char*>(mmap(nullptr, span, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0));
+    lc = file + sizeof *mh;
     uint64_t textSize = 0;
     for (uint32_t i = 0; i < mh->ncmds; ++i, lc += reinterpret_cast<const load_command*>(lc)->cmdsize) {
         const auto* seg = reinterpret_cast<const segment_command_64*>(lc);

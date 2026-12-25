@@ -66,6 +66,7 @@ final class Model: ObservableObject {
     @Published private(set) var shortcut: Shortcut?
     @Published private(set) var greyShortcut: Shortcut?
     @Published private(set) var isCSPOpen = false
+    @Published private(set) var hasGrey = true
     @Published private(set) var spacingStep = 3
     @Published private(set) var status = Status.cspClosed
     @Published private(set) var failure: String?
@@ -75,7 +76,7 @@ final class Model: ObservableObject {
     private static let quitPatience = 120  // seconds, time to save pictures
     private var isRestarting = false
     private let settings = Settings()
-    private let plugin = Plugin.embedded
+    private let plugins = Plugin.embedded
 
     init() {
         settings.observe { [weak self] in MainActor.assumeIsolated { self?.readSettings() } }
@@ -93,7 +94,7 @@ final class Model: ObservableObject {
     }
 
     func refresh() {
-        hosts = Host.all(supportedBuild: plugin?.cspBuild, picked: settings.pickedCSP)
+        hosts = Host.all(plugins: plugins, picked: settings.pickedCSP)
         readSettings()
     }
 
@@ -131,19 +132,13 @@ final class Model: ObservableObject {
         readSettings()
     }
 
-    func needsUpdate(_ host: Host) -> Bool { host.isInstalled && host.installedBuild != plugin?.build }
-
     func install(_ host: Host) {
-        attempt(say("安装失败", "Could not install")) {
-            guard let plugin else { throw CocoaError(.fileNoSuchFile) }
-            try host.install(plugin)
-        }
+        attempt(say("安装失败", "Could not install")) { try host.install() }
     }
 
-    /// After the app was updated, the copies inside CSP follow. An older app never replaces a newer plug-in.
+    /// After the app or CSP was updated, the copies inside CSP follow.
     private func updateInstalledPlugins() {
-        guard let plugin else { return }
-        for host in hosts where host.isSupported && (host.installedBuild.map { $0 < plugin.build } ?? false) { install(host) }
+        for host in hosts where host.isOutdated { install(host) }
     }
 
     /// Without a connection or a release there is nothing to tell; the next start looks again.
@@ -181,7 +176,7 @@ final class Model: ObservableObject {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "CSP Mac Turbo.log"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        attempt(say("导出失败", "Could not export")) { try Report.text(hosts: hosts, plugin: plugin, status: status).write(to: url, atomically: true, encoding: .utf8) }
+        attempt(say("导出失败", "Could not export")) { try Report.text(hosts: hosts, plugins: plugins, status: status).write(to: url, atomically: true, encoding: .utf8) }
     }
 
     private func attempt(_ title: String, _ action: () throws -> Void) {
@@ -202,6 +197,7 @@ final class Model: ObservableObject {
         shortcut = settings.shortcut
         greyShortcut = settings.greyShortcut
         isCSPOpen = running != nil
+        hasGrey = current?.plugin?.hasGrey ?? true
         spacingStep = settings.spacingStep
         language = Language.current
         status = currentStatus()
@@ -216,12 +212,12 @@ final class Model: ObservableObject {
 
     private func currentStatus() -> Status {
         guard let host = current else { return .cspMissing }
-        guard host.isSupported else { return .unsupported(needed: plugin?.cspVersion ?? "") }
+        guard host.isSupported else { return .unsupported(needed: plugins.compactMap(\.cspVersion).joined(separator: say("、", ", "))) }
         guard host.isInstalled else { return .notInstalled }
         guard !isRestarting else { return .restarting }
         guard isEnabled else { return .paused }
         guard let running else { return .cspClosed }
-        guard let active = settings.active, active.pid == running.processIdentifier, active.build == host.installedBuild else { return .restartNeeded }
+        guard let active = settings.active, active.pid == running.processIdentifier, active.build == host.installed?.build else { return .restartNeeded }
         return .active
     }
 

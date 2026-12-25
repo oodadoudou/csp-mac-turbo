@@ -16,13 +16,13 @@ using csp::at;
 using RowFn = void (*)(void*, int, int, int, unsigned);
 struct Case { const char* name; uint64_t original; RowFn ours; bool image; bool full = false; };
 static const Case kCases[] = {
-    {"solid", 0x102447cc4, tipSolid, false},
-    {"round", 0x102447b7c, tipRound, false},
-    {"round, rotated", 0x102447a88, tipRoundRotated, false},
-    {"image, nearest", 0x10244a920, reinterpret_cast<RowFn>(tipImageNearest), true},
-    {"image, 4 samples", 0x10244a828, reinterpret_cast<RowFn>(tipImageSmooth), true},
-    {"textured, nearest", 0x10244a6b8, reinterpret_cast<RowFn>(tipImageNearestFull), true, true},
-    {"textured, 4 samples", 0x10244a530, reinterpret_cast<RowFn>(tipImageSmoothFull), true, true},
+    {"solid", address::tipSolid, tipSolid, false},
+    {"round", address::tipRound, tipRound, false},
+    {"round, rotated", address::tipRoundRotated, tipRoundRotated, false},
+    {"image, nearest", address::tipImageNearest, reinterpret_cast<RowFn>(tipImageNearest), true},
+    {"image, 4 samples", address::tipImageSmooth, reinterpret_cast<RowFn>(tipImageSmooth), true},
+    {"textured, nearest", address::tipImageNearestFull, reinterpret_cast<RowFn>(tipImageNearestFull), true, true},
+    {"textured, 4 samples", address::tipImageSmoothFull, reinterpret_cast<RowFn>(tipImageSmoothFull), true, true},
 };
 
 constexpr int kTable = 512;
@@ -47,8 +47,8 @@ struct Rig {
         at<void*>(self, 0x238) = image.data();
         at<int>(self, 0x240) = iw;
         at<int>(self, 0x244) = 1;
-        at<int>(self, 0x200) = (iw << 15) - 1;
-        at<int>(self, 0x204) = (ih << 15) - 1;
+        at<int>(self, csp::inPlotter(0x200)) = (iw << 15) - 1;
+        at<int>(self, csp::inPlotter(0x204)) = (ih << 15) - 1;
         at<const void*>(tip, 0x8) = kRoundTable.data();
         at<int>(tip, 0x10) = kTable;
         at<int>(tip, 0x14) = 9;
@@ -79,10 +79,10 @@ struct Rig {
     }
     void line(double u, double v, double du, double dv) {
         const auto q = [](double x, double k) { return int(lround(x * k)); };
-        at<int>(self, 0x208) = q(u, 32768); at<int>(self, 0x20c) = q(v, 32768);
-        at<int>(self, 0x210) = q(du, 16384); at<int>(self, 0x214) = q(dv, 16384);
-        at<int>(self, 0x218) = q(u - dv / 2, 32768); at<int>(self, 0x21c) = q(v + du / 2, 32768);
-        at<int>(self, 0x220) = q(du, 16384); at<int>(self, 0x224) = q(dv, 16384);
+        at<int>(self, csp::inPlotter(0x208)) = q(u, 32768); at<int>(self, csp::inPlotter(0x20c)) = q(v, 32768);
+        at<int>(self, csp::inPlotter(0x210)) = q(du, 16384); at<int>(self, csp::inPlotter(0x214)) = q(dv, 16384);
+        at<int>(self, csp::inPlotter(0x218)) = q(u - dv / 2, 32768); at<int>(self, csp::inPlotter(0x21c)) = q(v + du / 2, 32768);
+        at<int>(self, csp::inPlotter(0x220)) = q(du, 16384); at<int>(self, csp::inPlotter(0x224)) = q(dv, 16384);
     }
 };
 
@@ -97,8 +97,8 @@ static bool verify(const Case& c, RowFn original, std::mt19937& rng) {
         at<int>(r.self, 0x1dc) = c.image && !c.full ? 0 : rng() % 2;
         if (c.full) r.dress(-1, rng() % 2, rng);
         at<int>(r.self, 0x2a0) = rng() % 2;
-        at<int>(r.self, 0x22c) = rng() % 2;
-        at<int>(r.self, 0x230) = rng() % 2;
+        at<int>(r.self, csp::inPlotter(0x22c)) = rng() % 2;
+        at<int>(r.self, csp::inPlotter(0x230)) = rng() % 2;
         r.shape(10 + unit() * 400, unit() * w, unit() * 40, unit() * 6.3, 1 + unit() * 5);
         r.line(unit() * 60 - 10, unit() * 60 - 10, unit() * 2 - 1, unit() * 2 - 1);
         for (auto& v : r.dst) v = rng() % 3 ? rng() % 0x8001 : rng() % 2 ? 0 : 0x8000;

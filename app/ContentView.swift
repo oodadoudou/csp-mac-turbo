@@ -52,15 +52,17 @@ struct ContentView: View {
             }
         }
         .padding(Theme.margin)
-        HStack(spacing: 6) { ForEach(Feature.allCases, content: tile) }
+        HStack(spacing: 6) { ForEach(Feature.allCases.filter { $0 != .grey || model.hasGrey }, content: tile) }
             .padding(.horizontal, Theme.margin)
             .padding(.bottom, Theme.margin)
         spacingRow
         Divider()
         HStack(alignment: .bottom, spacing: 10) {
             VStack(alignment: .leading, spacing: 10) {
-                shortcutRow(say("灰度快捷键", "Grey key"), model.greyShortcut, model.set(greyShortcut:))
-                    .help(say("在 CSP 里按一下，画布变灰或变回彩色", "Press it in CSP for grey, again for colour"))
+                if model.hasGrey {
+                    shortcutRow(say("灰度快捷键", "Grey key"), model.greyShortcut, model.set(greyShortcut:))
+                        .help(say("在 CSP 里按一下，画布变灰或变回彩色", "Press it in CSP for grey, again for colour"))
+                }
                 shortcutRow(say("暂停快捷键", "Pause key"), model.shortcut, model.set(shortcut:))
                     .help(say("在 CSP 里按一下，暂停或继续", "Press it in CSP to pause or resume"))
             }
@@ -175,12 +177,12 @@ private struct HostRow: View {
         if !host.isInstalled {
             if model.hosts.count > 1 { Button(say("安装", "Install")) { model.install(host) }.buttonStyle(TextButton()).disabled(!host.isSupported) }
         } else {
-            if model.needsUpdate(host) {
+            if host.needsUpdate {
                 Button(say("更新", "Update")) { model.install(host) }.buttonStyle(TextButton())
             }
             HStack(spacing: 2) {
                 IconButton(symbol: "arrow.up.forward.app", name: say("打开 CSP", "Open CSP")) { model.open(host) }
-                if !model.needsUpdate(host) { IconButton(symbol: "arrow.clockwise", name: say("重新安装", "Reinstall")) { model.install(host) } }
+                if !host.needsUpdate { IconButton(symbol: "arrow.clockwise", name: say("重新安装", "Reinstall")) { model.install(host) } }
                 IconButton(symbol: "square.and.arrow.up", name: say("导出日志", "Export log"), action: model.exportLog)
                 IconButton(symbol: "trash", name: say("卸载", "Uninstall")) { model.uninstall(host) }
             }

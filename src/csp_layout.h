@@ -1,9 +1,15 @@
 #pragma once
-// Memory layout of the CLIP STUDIO PAINT 5.0.4 (arm64) brush compositor, recovered by disassembly.
-// Only valid for the binary whose UUID is listed in csp_targets.h.
+// Memory layout of the CLIP STUDIO PAINT (arm64) brush compositor, recovered by disassembly. Addresses and the few
+// differences between versions come from targets/<version>.txt.
 #include <cstdint>
 
+#include "csp_build.h"
+
 namespace turbo::csp {
+
+// Since 5.1 the compositor and the brush plotter hold one more number each; what comes after it lies 4 bytes further.
+constexpr int inCompositor(int offset) { return layout::compositorInsert && offset >= layout::compositorInsert ? offset + 4 : offset; }
+constexpr int inPlotter(int offset) { return layout::plotterInsert && offset >= layout::plotterInsert && offset < 0x238 ? offset + 4 : offset; }
 
 template <class T>
 inline T& at(void* base, long offset) {
@@ -46,7 +52,7 @@ struct Tile {
 inline Rect locked(void* iterator) { return at<Rect>(iterator, 0x28); }
 
 inline Tile seek(void* iterator, int x, int y) {
-    function<void (*)(void*, int, int)>(0x1035cced4)(iterator, x, y);
+    function<void (*)(void*, int, int)>(address::iteratorSeek)(iterator, x, y);
     return {at<const uint8_t*>(iterator, 0x50), at<Rect>(iterator, 0x70), at<int>(iterator, 0x9c), at<int>(iterator, 0xa0)};
 }
 
@@ -63,12 +69,17 @@ struct Composite {
         void* e = at<void*>(self, 0x38);
         return e && at<int>(e, 0x18) ? e : nullptr;
     }
+    // Since 5.1 there is a second kind of edge, which stays with CSP.
+    bool otherEdge() const {
+        void* e = at<void*>(self, 0x38);
+        return layout::edgeKind && e && at<int>(e, layout::edgeKind) == 1;
+    }
     bool mixesSecondBrush() const { return at<int>(self, 0x184) || at<int>(self, 0x194) || at<void*>(self, 0x170); }
     uint32_t writesAlpha() const { return at<uint32_t>(self, 0x1a0); }
     uint32_t opacity() const { return at<uint32_t>(self, 0x1a4); }   // 0..0x8000
-    uint32_t red() const { return at<uint32_t>(self, 0x1c8); }
-    uint32_t green() const { return at<uint32_t>(self, 0x1cc); }
-    uint32_t blue() const { return at<uint32_t>(self, 0x1d0); }
+    uint32_t red() const { return at<uint32_t>(self, inCompositor(0x1c8)); }
+    uint32_t green() const { return at<uint32_t>(self, inCompositor(0x1cc)); }
+    uint32_t blue() const { return at<uint32_t>(self, inCompositor(0x1d0)); }
 };
 
 using KernelFn = void (*)(void* self, uint64_t leftTop, uint64_t rightBottom);

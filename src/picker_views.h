@@ -31,4 +31,12 @@
 namespace turbo::look {
 NSColor* panel(NSView* view);
 NSColor* text(NSView* view);
+NSColor* well(NSView* view);
+NSColor* edge(NSView* view);
+NSColor* colour(Rgb c);
+NSTextField* label(NSView* parent, bool number);
+void put(NSTextField* field, NSRect row);  // in the middle of its row
+void draw(const uint8_t* rgba, int width, int height, NSRect where);
+void mark(NSPoint centre, Rgb inside);  // rings the colour in use
+constexpr CGFloat kRadius = 3;
 }  // namespace turbo::look

@@ -28,8 +28,8 @@ public:
     }
     ~Cursor() {
         if (!used_) return;
-        function<void (*)(void*, int, int)>(0x1035cced4)(raw_, -1, -1);  // gives the current tile back
-        function<void (*)(void*)>(0x1035ccd68)(raw_);
+        function<void (*)(void*, int, int)>(address::iteratorSeek)(raw_, -1, -1);  // gives the current tile back
+        function<void (*)(void*)>(address::iteratorEnd)(raw_);
     }
     Cursor(const Cursor&) = delete;
     Cursor& operator=(const Cursor&) = delete;

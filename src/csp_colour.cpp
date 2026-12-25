@@ -6,7 +6,7 @@
 namespace turbo {
 namespace {
 
-constexpr long kIndex = 0x8, kFirstSlot = 0x10, kSlotSize = 0x58;
+constexpr long kIndex = 0x8, kFirstSlot = 0x10, kSlotSize = layout::colourSlot;
 
 template <class F>
 bool find(const mach_header_64* image, const char* name, F& target) {

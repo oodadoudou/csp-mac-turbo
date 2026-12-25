@@ -31,6 +31,40 @@ import Foundation
         check("a folder without CSP", root.appendingPathComponent("Elsewhere"), nil)
         check("something that is gone", other.appendingPathComponent("gone.app"), nil)
         check("too deep to search", root.appendingPathComponent("Deep"), nil)
+
+        // Each version of CSP gets the plug-in made for it.
+        func plugin(_ path: String, _ build: String, _ version: String, _ csp: UUID) throws {
+            let url = root.appendingPathComponent(path).appendingPathComponent(Plugin.bundleName).appendingPathComponent("Contents")
+            try files.createDirectory(at: url, withIntermediateDirectories: true)
+            let info = ["CFBundleVersion": build, "CSPVersion": version, "CSPBuild": csp.uuidString]
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: url.appendingPathComponent("Info.plist"))
+        }
+        func release(_ name: String, _ build: UUID) throws -> URL {
+            let url = try app("Versions/\(name)/App/CSP.app", Host.bundleID), code = url.appendingPathComponent("Contents/MacOS")
+            try files.createDirectory(at: code, withIntermediateDirectories: true)
+            let info: [String: String] = ["CFBundleIdentifier": Host.bundleID, "CFBundleExecutable": "CSP", "CFBundleShortVersionString": name]
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: url.appendingPathComponent("Contents/Info.plist"))
+            try (Data(repeating: 7, count: 99) + withUnsafeBytes(of: build.uuid) { Data($0) }).write(to: code.appendingPathComponent("CSP"))
+            return url
+        }
+        func check(_ what: String, _ ok: Bool) {
+            print(ok ? "PASS " : "FAIL ", what)
+            failed = failed || !ok
+        }
+        let old = UUID(), new = UUID()
+        try plugin("Plugins/5.0.10", "2", "5.0.10", new)
+        try plugin("Plugins/5.0.9", "2", "5.0.9", old)
+        let plugins = Plugin.all(in: root.appendingPathComponent("Plugins"))
+        check("versions are listed in order", plugins.compactMap(\.cspVersion) == ["5.0.9", "5.0.10"])
+        let first = try release("5.0.9", old), second = try release("5.0.10", new), unknown = try release("6.0.0", UUID())
+        check("each CSP gets its own plug-in", Host(url: first, plugins: plugins)?.plugin?.cspBuild == old && Host(url: second, plugins: plugins)?.plugin?.cspBuild == new)
+        check("an unknown CSP gets none", Host(url: unknown, plugins: plugins)?.isSupported == false)
+        try plugin("Versions/5.0.9/App/PlugIn/PAINT", "2", "5.0.9", old)
+        try plugin("Versions/5.0.10/App/PlugIn/PAINT", "2", "5.0.9", old)
+        check("the right plug-in is left alone", Host(url: first, plugins: plugins).map { !$0.isOutdated && !$0.needsUpdate } == true)
+        check("after CSP was updated the plug-in follows", Host(url: second, plugins: plugins).map { $0.isOutdated && $0.needsUpdate } == true)
+        try plugin("Versions/5.0.9/App/PlugIn/PAINT", "3", "5.0.9", old)
+        check("a newer plug-in is not replaced by itself", Host(url: first, plugins: plugins).map { !$0.isOutdated && $0.needsUpdate } == true)
         exit(failed ? 1 : 0)
     }
 }

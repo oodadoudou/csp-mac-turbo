@@ -1,0 +1,99 @@
+# CLIP STUDIO PAINT 5.2.1, Apple Silicon
+version 5.2.1
+uuid FD6B5A35-64C7-32DE-95C3-2F7C0C3B93C1
+slots 0x105b6b800
+
+# Function entries that get redirected.
+compositeNormalOpaque 0x102e655f0
+compositeNormal 0x102e65334
+tipSolid 0x102e9218c
+tipRound 0x102e92044
+tipRoundRotated 0x102e91f50
+tipImageNearest 0x102e94f3c
+tipImageSmooth 0x102e94e48
+tipImageNearestFull 0x102e94cd0
+tipImageSmoothFull 0x102e94b44
+paintNormal 0x102e64f88
+paintNormalColours 0x102e64a58
+paintMultiply 0x102e65af0
+edgeDistance 0x102eac5a0
+texturePixel 0x102ee7e5c
+jobDab 0x102e7ebb0
+jobComposite 0x102e7ee54
+waitForWorker 0x102e7ea14
+compositeTiles 0x102e5dae0
+warpFieldNearest 0x102fc6060
+warpFieldSmooth 0x102fc57fc
+warpImageNearest 0x102fca4c0
+warpImageSmooth 0x102fc9ff4
+previewEvent 0x1034cd138
+hsvStep 0x103517268
+curveChanged 0x100f10de8
+curveTick 0x100f11824
+levelsChanged 0x1009d6584
+levelsTick 0x1009d7b20
+curveDialog 0x100f103dc
+curvePoint 0x103c74238
+dabSpan 0x102e8e5b0
+dabTipSpan 0x102e8f488
+dabSoftRound 0x102e8c7a0
+dabHardRound 0x102e8cac0
+dabFlatRound 0x102e8c5c4
+dabTip 0x102e8e078
+dabUprightTip 0x102e8d73c
+placeDab 0x102e9ad60
+
+# Called or read, not redirected.
+use colourState 0x105b57f68
+use colourRead 0x103c41248
+use colourWrite 0x100d5e134
+use colourMayChange 0x100d292b0
+use dialogIsOpen 0x102b50394
+use surfaceWidth 0x1041223f8
+use surfaceHeight 0x104122400
+use iteratorInit 0x104128a0c
+use iteratorLock 0x104128bec
+use iteratorSeek 0x104128cb8
+use iteratorEnd 0x104128b4c
+use pixelKind 0x104128d6c
+use pixelFlags 0x104128d94
+use colourStep 0x104128d84
+use colourPitch 0x104128d8c
+use planePixels 0x104128d28
+use releaseShared 0x100012968
+use freeMemory 0x1046a7584
+use getMemory 0x1046a75b4
+use copyMemory 0x1046a9984
+use dabMix 0x102e8baa8
+use edgeApply 0x102eac274
+use edgeNoise 0x1051d7d30
+use callWorker 0x100620cb4
+use dragLoop 0x102a16030
+use milliseconds 0x103b8a684
+use previewStep 0x1034cd90c
+use messageNumber 0x102ae938c
+use curveMoved 0x105b57f70
+use sendMessage 0x102b64784
+use hsvWhole 0x102ef531c
+use hsvPartial 0x103516a48
+use hsvPrepare 0x1036a6b4c
+use hsvTiles 0x1036a9d78
+use hsvTile 0x1036aa0d4
+use hsvLayers 0x1036aa12c
+use hsvOrigin 0x1036a9154
+use hsvLayer 0x1036a93a0
+use hsvSelected 0x1036a8d50
+use hsvSelectionAt 0x1036a8d98
+use hsvSelection 0x1036a8dfc
+use hsvTouched 0x1036a9694
+use hsvDone 0x1036a8cec
+
+# How CSP lays out its data; see src/csp_layout.h.
+layout compositorSize 0x1e8
+layout edgeSize 0x178
+layout colourSlot 0x60
+layout compositorInsert 0x1c8
+layout plotterInsert 0x1f0
+layout edgeKind 0x164
+layout edgeApart 1
+layout ownCanvas 1

@@ -25,6 +25,7 @@ constexpr int kPlotterSize = 0x2a8, kTextureSize = 0xa0, kFadeSize = 0x60, kTota
 constexpr int kMaxShares = 32;
 // Fewer pixels than this are not worth another thread. Mixing colours costs about 100 times as much per pixel.
 constexpr long kPlainShare = 16000, kColourShare = 600;
+constexpr double kSmallestRound = 100;  // pixels across; a finer round dab is done before other threads have woken up
 
 // Where the plotter keeps its surface iterators. Coverage and colours come in pairs: the stroke so far, and what is
 // painted on, which can be the same iterator.
@@ -35,7 +36,7 @@ constexpr int kIteratorCount = int(std::size(kIterators));
 
 // Steps through the tip image for one row; CSP advances them while it paints.
 struct TipRow {
-    static constexpr int kOffset = 0x208;
+    static constexpr int kOffset = csp::inPlotter(0x208);
     int values[8];
 };
 
@@ -175,7 +176,7 @@ void createTiles(const Plotter& p, const std::vector<TileRun>& runs) {
     const bool mixes = p.moves(kColours) && p.iterator(kPaper) && at<int>(p.raw, 0x268) && !at<int>(p.raw, 0x270) && !at<int>(p.raw, 0x274);
     for (const TileRun& run : runs) {
         const Span& s = run.spans.front();
-        if (mixes) csp::function<void (*)(void*, int, int, int)>(0x10244159c)(p.raw, s.left, s.y, 1);
+        if (mixes) csp::function<void (*)(void*, int, int, int)>(address::dabMix)(p.raw, s.left, s.y, 1);
         for (int offset : kIterators) {
             if (p.moves(offset)) csp::seek(p.iterator(offset), s.left, s.y);
         }
@@ -298,7 +299,7 @@ template <class Whole>
 void roundDab(void* raw, Whole whole) {
     const Plotter plotter{raw};
     const double side = 2 * plotter.radius();
-    if (!plotter.carriesColour() || !plotter.worthSharing(side * side)) return whole();
+    if (side <= kSmallestRound || !plotter.carriesColour() || !plotter.worthSharing(side * side)) return whole();
     share(plotter, whole);
 }
 

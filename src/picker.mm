@@ -3,21 +3,27 @@
 #include <algorithm>
 #include <cmath>
 
+#include "board.h"
+#include "csp_build.h"
 #include "csp_colour.h"
+#include "grey.h"
 #include "language.h"
 #include "log.h"
+#include "picker_more.h"
 #include "picker_views.h"
+#include "pigment.h"
 #include "settings.h"
+#include "swatch_strip.h"
 
 using namespace turbo;
 
 namespace {
 
-constexpr CGFloat kMargin = 10, kSide = 244, kSmallSide = 150, kRow = 26, kTrack = 20, kLabel = 34, kEnglishLabel = 48, kNumber = 30, kButton = 26;
+constexpr CGFloat kMargin = 10, kSide = 244, kSmallSide = 150, kRow = 26, kTrack = 20, kLabel = 44, kEnglishLabel = 64, kNumber = 30, kButton = 26, kStrip = 72;
 constexpr int kRows = 4;
 constexpr NSTimeInterval kPoll = 1.0 / 15;
 constexpr double kNeutral = 0.002;  // below this chroma a colour has no hue of its own
-NSString *const kOrigin = @"pickerOrigin", *const kUnpinned = @"pickerUnpinned", *const kLarge = @"pickerLarge";
+NSString *const kOrigin = @"pickerOrigin", *const kUnpinned = @"pickerUnpinned", *const kLarge = @"pickerLarge", *const kPaint = @"pickerPaint", *const kWheel = @"pickerWheel";
 
 Rgb widen(Rgb8 c) { return {c[0] / 255.0, c[1] / 255.0, c[2] / 255.0}; }
 Rgb8 narrow(Rgb c) { return {uint8_t(std::lround(c.r * 255)), uint8_t(std::lround(c.g * 255)), uint8_t(std::lround(c.b * 255))}; }
@@ -39,6 +45,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 - (void)setVisible:(bool)visible;
 - (void)applyLanguage;
 - (void)applyGrey;
+- (void)pressed:(NSEvent*)event;
 @end
 
 @implementation CSPMTPicker {
@@ -52,7 +59,9 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     CSPMTColourTrack *_light, *_chroma, *_hue, *_mix;
     NSArray<CSPMTColourTrack*>* _tracks;
     NSArray<NSTextField*>*_names, *_numbers;
-    CSPMTIconButton *_grey, *_pin, *_size;
+    CSPMTIconButton *_grey, *_pin, *_size, *_paint, *_board;
+    CSPMTWheelBoard* _wheel;
+    CSPMTSwatchStrip* _strip;
     NSTimer* _timer;
 }
 
@@ -67,14 +76,6 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 }
 
 - (Tone)shown { return {_wanted.light, std::min(_wanted.chroma, maxChroma(_wanted.light, _wanted.hue)), _wanted.hue}; }
-
-- (NSTextField*)text:(NSString*)string number:(bool)number {
-    NSTextField* field = [NSTextField labelWithString:string];
-    field.font = number ? [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightRegular] : [NSFont systemFontOfSize:12];
-    field.alignment = number ? NSTextAlignmentRight : NSTextAlignmentLeft;
-    [_panel.contentView addSubview:field];
-    return field;
-}
 
 - (CSPMTIconButton*)button:(SEL)action {
     CSPMTIconButton* button = [CSPMTIconButton buttonWithImage:[NSImage new] target:self action:action];
@@ -101,8 +102,8 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
         CSPMTColourTrack* track = [CSPMTColourTrack new];
         [_panel.contentView addSubview:track];
         [tracks addObject:track];
-        [names addObject:[self text:@"" number:false]];
-        if (tracks.count < kRows) [numbers addObject:[self text:@"" number:true]];
+        [names addObject:look::label(_panel.contentView, false)];
+        if (tracks.count < kRows) [numbers addObject:look::label(_panel.contentView, true)];
     }
     _tracks = tracks;
     _names = names;
@@ -113,15 +114,21 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     _grey = [self button:@selector(toggleGrey)];
     _pin = [self button:@selector(togglePin)];
     _size = [self button:@selector(toggleSize)];
+    _paint = [self button:@selector(togglePaint)];
+    [_panel.contentView addSubview:_paint];
+    _board = [self button:@selector(toggleBoard)];
+    _wheel = [CSPMTWheelBoard new];
+    _strip = [[CSPMTSwatchStrip alloc] initWithFrame:NSMakeRect(kMargin, kMargin, kSide, kStrip)];
+    [_panel.contentView addSubview:_wheel];
+    [_panel.contentView addSubview:_strip];
     NSTitlebarAccessoryViewController* corner = [NSTitlebarAccessoryViewController new];
     corner.layoutAttribute = NSLayoutAttributeRight;
-    corner.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 3 * kButton + 4, kButton)];
-    _grey.frame = NSMakeRect(0, 0, kButton, kButton);
-    _size.frame = NSMakeRect(kButton, 0, kButton, kButton);
-    _pin.frame = NSMakeRect(2 * kButton, 0, kButton, kButton);
-    [corner.view addSubview:_grey];
-    [corner.view addSubview:_size];
-    [corner.view addSubview:_pin];
+    NSArray<NSView*>* buttons = hasGrey() ? @[ _board, _grey, _size, _pin ] : @[ _board, _size, _pin ];
+    corner.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, buttons.count * kButton + 4, kButton)];
+    for (NSUInteger i = 0; i < buttons.count; ++i) {
+        buttons[i].frame = NSMakeRect(i * kButton, 0, kButton, kButton);
+        [corner.view addSubview:buttons[i]];
+    }
     [_panel addTitlebarAccessoryViewController:corner];
 }
 
@@ -133,7 +140,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 
 - (void)applyLanguage {
     _panel.title = say(@"取色器", @"Picker");
-    NSArray<NSString*>* names = @[ say(@"明度", @"Light"), say(@"彩度", @"Chroma"), say(@"色相", @"Hue"), say(@"混合", @"Mix") ];
+    NSArray<NSString*>* names = @[ say(@"明度", @"Light"), say(@"饱和度", @"Saturation"), say(@"色相", @"Hue"), say(@"混合", @"Mix") ];
     for (int row = 0; row < kRows; ++row) _names[row].stringValue = _tracks[row].accessibilityLabel = names[row];
     NSArray<NSString*>* purposes = @[
         say(@"更亮或更暗", @"Lighter or darker"), say(@"更鲜艳或更灰", @"More vivid or greyer"),
@@ -142,6 +149,8 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     for (int row = 0; row < kRows; ++row) _names[row].toolTip = _tracks[row].toolTip = purposes[row];
     [self applyGrey];
     [self applyPin];
+    [self applyPaint];
+    [_strip applyLanguage];
     [self applySize];
 }
 
@@ -165,35 +174,67 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     [self show:pinned ? @"pin.fill" : @"pin" name:pinned ? say(@"取消钉住", @"Unpin") : say(@"钉住", @"Pin") on:_pin];
 }
 
+- (Rgb)mixAt:(double)t { return [settingsStore() boolForKey:kPaint] ? mixPaint(_mixFrom, _mixTo, t) : mix(_mixFrom, _mixTo, t); }
+
+- (void)togglePaint {
+    [settingsStore() setBool:![settingsStore() boolForKey:kPaint] forKey:kPaint];
+    [self applyPaint];
+    _mixAt < 0 ? [self redraw] : [self chooseMix:_mixAt];
+}
+
+- (void)applyPaint {
+    _paint.lit = [settingsStore() boolForKey:kPaint];
+    [self show:@"paintpalette" name:_paint.lit ? say(@"恢复普通混合", @"Mix evenly") : say(@"像颜料一样混合", @"Mix like paint") on:_paint];
+}
+
 - (void)toggleSize {
     [settingsStore() setBool:![settingsStore() boolForKey:kLarge] forKey:kLarge];
     [self applySize];
 }
 
-// Small keeps the plane and the lightness slider only.
+- (void)toggleBoard {
+    [settingsStore() setBool:![settingsStore() boolForKey:kWheel] forKey:kWheel];
+    [self applySize];
+}
+
+// Either board fits the same space: the plane of one lightness or the wheel. Small keeps the board and the lightness only.
 - (void)applySize {
-    const bool small = ![settingsStore() boolForKey:kLarge];
-    const CGFloat side = small ? kSmallSide : kSide;
+    const bool small = ![settingsStore() boolForKey:kLarge], wheel = [settingsStore() boolForKey:kWheel];
+    const CGFloat side = small ? kSmallSide : kSide, bottom = small ? kMargin / 2 : kMargin + kStrip;
     const int rows = small ? 1 : kRows;
-    const NSRect old = _panel.frame, frame = [_panel frameRectForContentRect:NSMakeRect(0, 0, side + 2 * kMargin, side + kMargin + rows * kRow + kMargin / 2)];
-    [_panel setFrame:NSMakeRect(old.origin.x, NSMaxY(old) - frame.size.height, frame.size.width, frame.size.height) display:NO];
-    _plane.frame = NSMakeRect(kMargin, kMargin / 2 + rows * kRow + kMargin / 2, side, side);
+    [self resize:NSMakeSize(side + 2 * kMargin, bottom + rows * kRow + kMargin / 2 + side + kMargin / 2)];
+    _plane.frame = NSMakeRect(kMargin, bottom + rows * kRow + kMargin / 2, side, side);
+    _plane.hidden = wheel;
+    _wheel.hidden = !wheel;
+    _strip.hidden = small;
+    if (small) [_wheel fitSmall:_plane.frame];
+    else [_wheel fitLarge:NSMakeRect(kMargin, bottom, side, rows * kRow + kMargin / 2 + side)];
     for (int row = 0; row < kRows; ++row) {
-        const bool visible = row < rows, numbered = !small && row < int(_numbers.count);
-        const CGFloat y = kMargin / 2 + (rows - 1 - row) * kRow, label = small ? 0 : inChinese() ? kLabel : kEnglishLabel;
-        _tracks[row].hidden = !visible;
-        _tracks[row].frame = NSMakeRect(kMargin + label, y + (kRow - kTrack) / 2, side - label - (numbered ? kNumber : 0), kTrack);
-        [self put:_names[row] x:kMargin y:y width:label visible:!small];
-        if (row < int(_numbers.count)) [self put:_numbers[row] x:kMargin + side - kNumber y:y width:kNumber visible:numbered];
+        const CGFloat y = bottom + (rows - 1 - row) * kRow, label = small ? 0 : inChinese() ? kLabel : kEnglishLabel;
+        const bool hidden = small ? row > 0 : wheel;
+        _tracks[row].hidden = hidden;
+        _tracks[row].frame = NSMakeRect(kMargin + label, y + (kRow - kTrack) / 2, side - label - (small ? 0 : kNumber), kTrack);
+        _names[row].hidden = small || hidden;
+        look::put(_names[row], NSMakeRect(kMargin, y, label, kRow));
+        if (row >= int(_numbers.count)) continue;
+        _numbers[row].hidden = small || hidden;
+        look::put(_numbers[row], NSMakeRect(kMargin + side - kNumber, y, kNumber, kRow));
     }
+    _paint.hidden = small || wheel;
+    _panel.titleVisibility = small || hasParts() ? NSWindowTitleHidden : NSWindowTitleVisible;  // the buttons need the room
+    _paint.frame = NSMakeRect(kMargin + side - kButton, bottom + (kRow - kButton) / 2, kButton, kButton);
+    _board.image = wheel ? look::planeIcon() : look::wheelIcon();
+    _board.toolTip = _board.accessibilityLabel = wheel ? say(@"换成明度色盘", @"Same-light colours") : say(@"换成色环", @"Colour wheel");
     [self show:small ? @"arrow.up.left.and.arrow.down.right" : @"arrow.down.right.and.arrow.up.left" name:small ? say(@"展开", @"Expand") : say(@"缩小", @"Shrink") on:_size];
     _panel.contentView.needsDisplay = YES;
 }
 
-- (void)put:(NSTextField*)field x:(CGFloat)x y:(CGFloat)y width:(CGFloat)width visible:(bool)visible {
-    const CGFloat height = field.intrinsicContentSize.height;
-    field.hidden = !visible;
-    field.frame = NSMakeRect(x, y + std::round((kRow - height) / 2), width, height);
+// The title bar stays where it is, unless the window would leave the screen.
+- (void)resize:(NSSize)content {
+    const NSRect old = _panel.frame;
+    const NSSize size = [_panel frameRectForContentRect:{NSZeroPoint, content}].size;
+    const NSRect frame = {NSMakePoint(old.origin.x, NSMaxY(old) - size.height), size};
+    [_panel setFrame:{[self keep:frame on:_panel.screen ?: NSScreen.mainScreen], size} display:NO];
 }
 
 - (void)connect {
@@ -212,22 +253,39 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
         return toRgb({me->_wanted.light, std::min(me->_wanted.chroma, maxChroma(me->_wanted.light, hue)), hue});
     };
     _hue->onPick = [weak](double t) { CSPMTPicker* me = weak; [me choose:{me->_wanted.light, me->_wanted.chroma, t * 2 * M_PI}]; };
-    _mix->colourAt = [weak](double t) { CSPMTPicker* me = weak; return mix(me->_mixFrom, me->_mixTo, t); };
+    _mix->colourAt = [weak](double t) { return [weak mixAt:t]; };
     _mix->onPick = [weak](double t) { [weak chooseMix:t]; };
+    _wheel->onPick = _strip->onPick = [weak](Rgb c) { [weak chooseRgb:c]; };
 }
 
 - (void)choose:(Tone)tone {
     _wanted = tone;
-    if (![self send:toRgb(self.shown)]) return;
+    if ([self send:toRgb(self.shown)]) [self chosen];
+}
+
+- (void)chooseRgb:(Rgb)colour {
+    if (![self send:colour]) return;
+    [self take:colour];
+    [self chosen];
+}
+
+- (void)chosen {
     _mixFrom = widen(_seen->main);
     _mixTo = widen(_seen->sub);
     _mixAt = -1;
     [self redraw];
 }
 
+// Pressing on a canvas is taken as painting with the colour in use.
+- (void)pressed:(NSEvent*)event {
+    if (!_timer || !isOnCanvas(event)) return;
+    const auto used = _csp->read();
+    if (used && used->index >= 0) [_strip painted:widen(used->index ? used->sub : used->main)];
+}
+
 // The two ends stay put while mixing, although the colour in use is one of them.
 - (void)chooseMix:(double)t {
-    const Rgb c = mix(_mixFrom, _mixTo, t);
+    const Rgb c = [self mixAt:t];
     if (![self send:c]) return;
     [self take:c];
     _mixAt = t;
@@ -273,18 +331,27 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     _mix->position = _mixAt;
     const double values[] = {s.light, _chroma->position * 100, _hue->position * 360};
     for (int i = 0; i < 3; ++i) _numbers[i].stringValue = [NSString stringWithFormat:@"%ld", std::lround(values[i])];
-    for (NSTextField* field in [_names arrayByAddingObjectsFromArray:_numbers]) field.textColor = look::text(field);
     _plane.needsDisplay = YES;
+    const Rgb inUse = _seen && _seen->index >= 0 ? widen(_seen->index ? _seen->sub : _seen->main) : toRgb(s);
+    [_wheel show:inUse];
+    [_strip show:inUse];
     for (NSView* track in _tracks) track.needsDisplay = YES;
 }
 
+// Where it was, moved only as far as it takes to be on the screen in full.
 - (void)place {
     NSString* saved = [settingsStore() stringForKey:kOrigin];
     NSRect frame = _panel.frame;
     if (saved) frame.origin = NSPointFromString(saved);
     for (NSScreen* screen in NSScreen.screens)
-        if (saved && NSContainsRect(screen.visibleFrame, frame)) return [_panel setFrameOrigin:frame.origin];
+        if (saved && NSIntersectsRect(screen.visibleFrame, frame)) return [_panel setFrameOrigin:[self keep:frame on:screen]];
     [_panel center];
+}
+
+- (NSPoint)keep:(NSRect)frame on:(NSScreen*)screen {
+    const NSRect visible = screen.visibleFrame;
+    return {std::max(std::min(frame.origin.x, NSMaxX(visible) - frame.size.width), NSMinX(visible)),
+            std::max(std::min(frame.origin.y, NSMaxY(visible) - frame.size.height), NSMinY(visible))};
 }
 
 - (void)setVisible:(bool)visible {
@@ -309,8 +376,11 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 
 namespace turbo {
 
+static CSPMTPicker* picker = nil;
+
+void notePress(NSEvent* event) { [picker pressed:event]; }
+
 void showPicker(bool visible, const mach_header_64* image) {
-    static CSPMTPicker* picker = nil;
     static bool chinese = inChinese();
     if (!visible && !picker) return;
     // CSP's windows do not exist yet while plug-ins are loaded.

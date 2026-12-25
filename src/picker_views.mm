@@ -6,24 +6,24 @@
 #include <vector>
 
 using namespace turbo;
+using namespace turbo::look;
 
 namespace {
 
-constexpr CGFloat kRadius = 3, kRing = 6, kKnob = 6, kGrey = 5;
+constexpr CGFloat kRing = 6, kKnob = 6, kGrey = 5;
 constexpr int kSamples = 96, kHues = 540;
 constexpr double kStep = 0.01;
 
 // CSP's own greys, as in app/Theme.swift.
-bool isDark(NSView* view) {
-    return [[view.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]] isEqual:NSAppearanceNameDarkAqua];
+bool isDark(NSAppearance* appearance) {
+    return [[appearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]] isEqual:NSAppearanceNameDarkAqua];
 }
-NSColor* shade(NSView* view, int light, int dark) { return [NSColor colorWithWhite:(isDark(view) ? dark : light) / 255.0 alpha:1]; }
-NSColor* colour(Rgb c) { return [NSColor colorWithSRGBRed:c.r green:c.g blue:c.b alpha:1]; }
+NSColor* shade(NSAppearance* appearance, int light, int dark) { return [NSColor colorWithWhite:(isDark(appearance) ? dark : light) / 255.0 alpha:1]; }
+NSColor* shade(NSView* view, int light, int dark) { return shade(view.effectiveAppearance, light, dark); }
+NSColor* textIn(NSAppearance* appearance) { return shade(appearance, 0x2E, 0xE4); }
 NSColor* selected(NSView* v) {
-    return isDark(v) ? colour({0x60 / 255.0, 0x6B / 255.0, 0x83 / 255.0}) : colour({0xA9 / 255.0, 0xB7 / 255.0, 0xD6 / 255.0});
+    return isDark(v.effectiveAppearance) ? colour({0x60 / 255.0, 0x6B / 255.0, 0x83 / 255.0}) : colour({0xA9 / 255.0, 0xB7 / 255.0, 0xD6 / 255.0});
 }
-NSColor* well(NSView* v) { return shade(v, 0xCF, 0x34); }
-NSColor* edge(NSView* v) { return shade(v, 0xA6, 0x70); }
 
 CGImageRef makeImage(const uint8_t* rgba, int width, int height) {
     static CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -33,14 +33,6 @@ CGImageRef makeImage(const uint8_t* rgba, int width, int height) {
     CGDataProviderRelease(provider);
     CFRelease(data);
     return image;
-}
-
-void draw(const uint8_t* rgba, int width, int height, NSRect where) {
-    CGImageRef image = makeImage(rgba, width, height);
-    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
-    CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
-    CGContextDrawImage(context, where, image);
-    CGImageRelease(image);
 }
 
 double along(NSView* view, NSEvent* event, CGFloat inset) {
@@ -68,7 +60,44 @@ double along(NSView* view, NSEvent* event, CGFloat inset) {
 
 namespace turbo::look {
 NSColor* panel(NSView* v) { return shade(v, 0xE2, 0x40); }
-NSColor* text(NSView* v) { return shade(v, 0x2E, 0xE4); }
+NSColor* text(NSView* v) { return textIn(v.effectiveAppearance); }
+NSColor* well(NSView* v) { return shade(v, 0xCF, 0x34); }
+NSColor* edge(NSView* v) { return shade(v, 0xA6, 0x70); }
+NSColor* colour(Rgb c) { return [NSColor colorWithSRGBRed:c.r green:c.g blue:c.b alpha:1]; }
+
+NSTextField* label(NSView* parent, bool number) {
+    NSTextField* field = [NSTextField labelWithString:@""];
+    field.font = number ? [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightRegular] : [NSFont systemFontOfSize:12];
+    field.alignment = number ? NSTextAlignmentRight : NSTextAlignmentLeft;
+    field.textColor = [NSColor colorWithName:nil dynamicProvider:^NSColor*(NSAppearance* appearance) { return textIn(appearance); }];
+    [parent addSubview:field];
+    return field;
+}
+
+void put(NSTextField* field, NSRect row) {
+    const CGFloat height = field.intrinsicContentSize.height;
+    field.frame = NSMakeRect(row.origin.x, row.origin.y + std::round((row.size.height - height) / 2), row.size.width, height);
+}
+
+void draw(const uint8_t* rgba, int width, int height, NSRect where) {
+    CGImageRef image = makeImage(rgba, width, height);
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
+    CGContextDrawImage(context, where, image);
+    CGImageRelease(image);
+}
+
+void mark(NSPoint at, Rgb inside) {
+    NSBezierPath* ring = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(at.x - kRing, at.y - kRing, 2 * kRing, 2 * kRing)];
+    [colour(inside) setFill];
+    [ring fill];
+    ring.lineWidth = 3.5;
+    [[NSColor colorWithWhite:0 alpha:0.6] setStroke];
+    [ring stroke];
+    ring.lineWidth = 1.5;
+    [NSColor.whiteColor setStroke];
+    [ring stroke];
+}
 }  // namespace turbo::look
 
 @implementation CSPMTColourPlane {
@@ -127,15 +156,7 @@ NSColor* text(NSView* v) { return shade(v, 0x2E, 0xE4); }
     const NSPoint grey = [self pointOf:{tone.light, 0, 0}], at = [self pointOf:tone];
     [ink setFill];
     [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(grey.x - 1.5, grey.y - 1.5, 3, 3)] fill];
-    NSBezierPath* ring = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(at.x - kRing, at.y - kRing, 2 * kRing, 2 * kRing)];
-    [colour(toRgb(tone)) setFill];
-    [ring fill];
-    ring.lineWidth = 3.5;
-    [[NSColor colorWithWhite:0 alpha:0.6] setStroke];
-    [ring stroke];
-    ring.lineWidth = 1.5;
-    [NSColor.whiteColor setStroke];
-    [ring stroke];
+    mark(at, toRgb(tone));
 }
 
 - (void)pick:(NSEvent*)event {

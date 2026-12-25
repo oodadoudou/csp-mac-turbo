@@ -42,8 +42,8 @@ struct Case {
     csp::KernelFn ours;
 };
 static const Case kCases[] = {
-    {"normal, opacity 100%", 0x10241b9d4, compositeNormalOpaque},
-    {"normal, opacity <100%", 0x10241b720, compositeNormal},
+    {"normal, opacity 100%", address::compositeNormalOpaque, compositeNormalOpaque},
+    {"normal, opacity <100%", address::compositeNormal, compositeNormal},
 };
 
 enum Fill { kRandom, kSoftDab, kHardDab };
@@ -75,9 +75,9 @@ struct Scene {
         csp::at<void*>(self, 0x160) = mask.block;
         csp::at<uint32_t>(self, 0x1a0) = 1;
         csp::at<uint32_t>(self, 0x1a4) = opacity;
-        csp::at<uint32_t>(self, 0x1c8) = rgb >> 16 & 255;
-        csp::at<uint32_t>(self, 0x1cc) = rgb >> 8 & 255;
-        csp::at<uint32_t>(self, 0x1d0) = rgb & 255;
+        csp::at<uint32_t>(self, csp::inCompositor(0x1c8)) = rgb >> 16 & 255;
+        csp::at<uint32_t>(self, csp::inCompositor(0x1cc)) = rgb >> 8 & 255;
+        csp::at<uint32_t>(self, csp::inCompositor(0x1d0)) = rgb & 255;
     }
     void run(csp::KernelFn f) { f(self, 0, uint64_t(uint32_t(mask.h)) << 32 | uint32_t(mask.w)); }
 };

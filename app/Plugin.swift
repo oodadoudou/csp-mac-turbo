@@ -1,15 +1,23 @@
 import AppKit
 
-/// The plug-in inside this app and the copies of it inside CSP.
-struct Plugin {
+/// The plug-ins inside this app, one for each version of CSP, and the copies of them inside CSP.
+struct Plugin: Equatable {
     static let bundleName = "CSPMacTurbo.bundle"
 
     let url: URL
     let build: String
     let cspBuild: UUID?  // absent before 0.2
     let cspVersion: String?
+    let hasGrey: Bool
 
-    static let embedded: Plugin? = Bundle.main.url(forResource: "CSPMacTurbo", withExtension: "bundle").flatMap(Plugin.init)
+    static let embedded: [Plugin] = Bundle.main.resourceURL.map { all(in: $0.appendingPathComponent("Plugins")) } ?? []
+
+    /// `folder` holds one folder for each version of CSP.
+    static func all(in folder: URL) -> [Plugin] {
+        let versions = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+        return versions.compactMap { Plugin(url: $0.appendingPathComponent(bundleName)) }
+            .sorted { ($0.cspVersion ?? "").compare($1.cspVersion ?? "", options: .numeric) == .orderedAscending }
+    }
 
     init?(url: URL) {
         guard let info = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist")),
@@ -18,6 +26,7 @@ struct Plugin {
         self.build = build
         cspBuild = (info["CSPBuild"] as? String).flatMap(UUID.init(uuidString:))
         cspVersion = info["CSPVersion"] as? String
+        hasGrey = info["CSPHasGrey"] as? Bool ?? true
     }
 }
 
@@ -27,31 +36,43 @@ struct Host: Identifiable, Equatable {
 
     let url: URL
     let version: String
-    let isSupported: Bool
-    let installedBuild: String?
+    let plugin: Plugin?  // the one made for this version
+    let installed: Plugin?
 
     var id: String { url.path }
-    var isInstalled: Bool { installedBuild != nil }
+    var isSupported: Bool { plugin != nil }
+    var isInstalled: Bool { installed != nil }
+    /// Also true after CSP itself was updated and still holds the plug-in for its old version.
+    var needsUpdate: Bool {
+        guard let plugin, let installed else { return false }
+        return installed.build != plugin.build || isForAnotherVersion
+    }
+    private var isForAnotherVersion: Bool { installed?.cspBuild != plugin?.cspBuild }
+    /// An older app never replaces a newer plug-in.
+    var isOutdated: Bool {
+        guard let plugin, let installed else { return false }
+        return installed.build < plugin.build || isForAnotherVersion
+    }
     private var folder: URL { url.deletingLastPathComponent().appendingPathComponent("PlugIn/PAINT") }
     private var pluginURL: URL { folder.appendingPathComponent(Plugin.bundleName) }
 
-    init?(url: URL, supportedBuild: UUID?) {
+    init?(url: URL, plugins: [Plugin]) {
         guard let bundle = Bundle(url: url), let executable = bundle.executableURL else { return nil }
         self.url = url
         version = bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        isSupported = supportedBuild.map { Host.contains($0, in: executable) } ?? false
-        let plugin = url.deletingLastPathComponent().appendingPathComponent("PlugIn/PAINT").appendingPathComponent(Plugin.bundleName)
-        installedBuild = Plugin(url: plugin)?.build
+        plugin = Host.match(plugins, executable)
+        let inside = url.deletingLastPathComponent().appendingPathComponent("PlugIn/PAINT").appendingPathComponent(Plugin.bundleName)
+        installed = Plugin(url: inside)
     }
 
     /// CSP as macOS knows it, else as found in the Applications folders, and the one picked by hand.
-    static func all(supportedBuild: UUID?, picked: URL?) -> [Host] {
+    static func all(plugins: [Plugin], picked: URL?) -> [Host] {
         let known = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleID) + [picked].compactMap { $0 }.filter(isCSP)
         let folders = FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
         let found = known.isEmpty ? folders.flatMap { search($0) } : known
         return Set(found.map { $0.resolvingSymlinksInPath().standardizedFileURL })
             .filter { !$0.path.contains("/.Trash/") }
-            .compactMap { Host(url: $0, supportedBuild: supportedBuild) }
+            .compactMap { Host(url: $0, plugins: plugins) }
             .sorted { $0.id < $1.id }
     }
 
@@ -73,7 +94,8 @@ struct Host: Identifiable, Equatable {
     }
 
     /// The new copy is complete before it takes the place of the old one.
-    func install(_ plugin: Plugin) throws {
+    func install() throws {
+        guard let plugin else { throw CocoaError(.fileNoSuchFile) }
         let files = FileManager.default
         let staged = folder.appendingPathComponent(".\(Plugin.bundleName).\(UUID().uuidString)")
         defer { try? files.removeItem(at: staged) }
@@ -85,8 +107,10 @@ struct Host: Identifiable, Equatable {
 
     func uninstall() throws { try FileManager.default.removeItem(at: pluginURL) }
 
-    private static func contains(_ build: UUID, in executable: URL) -> Bool {
-        guard let data = try? Data(contentsOf: executable, options: .alwaysMapped) else { return false }
-        return data.range(of: withUnsafeBytes(of: build.uuid) { Data($0) }) != nil
+    private static func match(_ plugins: [Plugin], _ executable: URL) -> Plugin? {
+        guard let data = try? Data(contentsOf: executable, options: .alwaysMapped) else { return nil }
+        return plugins.first { plugin in
+            plugin.cspBuild.map { build in data.range(of: withUnsafeBytes(of: build.uuid) { Data($0) }) != nil } ?? false
+        }
     }
 }

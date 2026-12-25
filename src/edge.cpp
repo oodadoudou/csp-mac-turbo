@@ -203,7 +203,7 @@ struct Profile {
 thread_local Profile t_profile;
 
 inline double dither(int x, int y) {
-    static const uint8_t* noise = csp::function<const uint8_t*>(0x1044566a8);
+    static const uint8_t* noise = csp::function<const uint8_t*>(address::edgeNoise);
     return std::fma(double(noise[(x & 15) | (y & 15) << 4]), 0.0004, 0.95);
 }
 
@@ -255,7 +255,7 @@ void edgeRow(const EdgeTile& tile, int y, const PaintRow& row) {
     const int left = tile.area.left, width = tile.area.right - left;
     if (y >= tile.end) {
         using Apply = void (*)(void*, int, int, uint32_t*, uint32_t*, uint32_t*, uint32_t*, int);
-        const auto apply = csp::function<Apply>(0x10245ebf8);
+        const auto apply = csp::function<Apply>(address::edgeApply);
         for (int i = 0; i < width; ++i)
             if (row.touched[i]) apply(tile.edge, left + i, y, row.red + i, row.green + i, row.blue + i, row.m + i, 1);
         return;

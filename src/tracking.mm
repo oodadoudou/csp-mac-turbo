@@ -11,7 +11,7 @@ namespace turbo {
 namespace {
 
 using NextEvent = NSEvent* (*)(id, SEL, NSEventMask, NSDate*, NSRunLoopMode, BOOL);
-constexpr uint64_t kCaller = 0x1020188ac;        // CSP's own window class passes the request on from here
+constexpr uint64_t kCaller = address::dragLoop;  // CSP's own window class passes the request on from here
 constexpr NSEventMask kKeyOrRelease = 0xc06;     // what the drag loop waits 16 ms for
 constexpr NSEventMask kMovement = 0xf403ffe;     // what it takes next; other loops ask for other events
 NextEvent g_next = nullptr;

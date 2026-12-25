@@ -9,6 +9,7 @@
 #include "hooks.h"
 #include "hud.h"
 #include "language.h"
+#include "picker.h"
 #include "spacing.h"
 
 namespace turbo {
@@ -93,8 +94,9 @@ using SendEvent = void (*)(id, SEL, NSEvent*);
 SendEvent g_sendEvent = nullptr;
 
 void sendEvent(id app, SEL selector, NSEvent* event) {
+    if (event.type == NSEventTypeLeftMouseDown) notePress(event);
     if (event.type != NSEventTypeKeyDown) return g_sendEvent(app, selector, event);
-    const auto action = matches(event, [settingsStore() dictionaryForKey:@"shortcut"]) ? toggle : matches(event, greyShortcut()) ? toggleGrey : nullptr;
+    const auto action = matches(event, [settingsStore() dictionaryForKey:@"shortcut"]) ? toggle : hasGrey() && matches(event, greyShortcut()) ? toggleGrey : nullptr;
     if (!action) return g_sendEvent(app, selector, event);
     if (!event.isARepeat) action();
 }
