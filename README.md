@@ -30,6 +30,8 @@
 - **Updates itself** — new releases are fetched from GitHub and checked before they replace the old version.
 - **English and Chinese** — the panel and the colour picker follow the system language, or the one chosen in the panel.
 
+<img src="assets/readme/screenshots/grey.webp" width="100%" alt="Monet's Impression, Sunrise in CSP, in colour and in the grey view: the sun is hardly lighter than the sky">
+
 | 4000×4000 canvas, M2 Pro | CSP alone | With CSP Mac Turbo |
 | ------------------------ | --------- | ------------------ |
 | Watercolour round, 1000 px, delay | 0.55 s | 6 ms |
