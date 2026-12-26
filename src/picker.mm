@@ -20,7 +20,7 @@ using namespace turbo;
 
 namespace {
 
-constexpr CGFloat kMargin = layout::kMargin, kRow = layout::kRow, kTrack = layout::kTrack, kLabel = 44, kEnglishLabel = 64, kNumber = 30, kButton = 26;
+constexpr CGFloat kLabel = 44, kEnglishLabel = 64, kNumber = 30, kButton = 26;
 constexpr int kRows = layout::kRows;
 constexpr NSTimeInterval kPoll = 1.0 / 15;
 constexpr double kNeutral = 0.002;  // below this chroma a colour has no hue of its own
@@ -200,13 +200,14 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 }
 
 - (bool)large { return [settingsStore() boolForKey:kLarge]; }
+- (bool)wheel { return [settingsStore() boolForKey:kWheel]; }
+- (int)count { return self.wheel ? _wheel.count : kRows; }
 
 // Small keeps the board and the lightness only. Each of the two has a size of its own, which dragging an edge changes.
 - (void)applySize {
-    const bool large = self.large, wheel = [settingsStore() boolForKey:kWheel];
+    const bool large = self.large, wheel = self.wheel;
     _plane.hidden = wheel;
     _wheel.hidden = !wheel;
-    _strip.hidden = !large;
     for (int row = 0; row < kRows; ++row) {
         const bool hidden = large ? wheel : row > 0;
         _tracks[row].hidden = hidden;
@@ -225,18 +226,20 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 - (void)arrange {
     const bool large = self.large;
     const NSSize size = _panel.contentView.frame.size;
-    const layout::Parts parts = layout::arrange({size.width, size.height}, large);
-    const CGFloat side = parts.plane.w, label = !large ? 0 : inChinese() ? kLabel : kEnglishLabel, number = large ? kNumber : 0;
-    _plane.frame = look::rect(parts.plane);
-    [_wheel fit:look::rect(parts.wheel) large:large];
-    [_strip fit:look::rect(parts.swatches)];
-    for (int row = 0; row < kRows; ++row) {
-        const CGFloat y = parts.rows + ((large ? kRows : 1) - 1 - row) * kRow;
-        _tracks[row].frame = NSMakeRect(kMargin + label, y + (kRow - kTrack) / 2, side - label - number, kTrack);
-        look::put(_names[row], NSMakeRect(kMargin, y, label, kRow));
-        if (row < int(_numbers.count)) look::put(_numbers[row], NSMakeRect(kMargin + side - kNumber, y, kNumber, kRow));
+    const layout::Parts parts = layout::arrange({size.width, size.height}, large, self.wheel, self.count);
+    const layout::Box& all = parts.sliders;
+    const CGFloat label = !large ? 0 : inChinese() ? kLabel : kEnglishLabel, number = large ? kNumber : 0;
+    _plane.frame = look::rect(parts.board);
+    [_wheel fit:parts large:large];
+    _strip.hidden = parts.swatchRows == 0;
+    if (parts.swatchRows) [_strip fit:parts];
+    for (int row = 0; row < (large ? kRows : 1); ++row) {
+        const CGFloat y = all.y + all.h - (row + 1) * parts.row;
+        _tracks[row].frame = NSMakeRect(all.x + label, y, all.w - label - number, parts.row);
+        look::put(_names[row], NSMakeRect(all.x, y, label, parts.row));
+        if (row < int(_numbers.count)) look::put(_numbers[row], NSMakeRect(all.x + all.w - kNumber, y, kNumber, parts.row));
+        if (row == kRows - 1) _paint.frame = NSMakeRect(all.x + all.w - kButton, y + (parts.row - kButton) / 2, kButton, kButton);
     }
-    _paint.frame = NSMakeRect(kMargin + side - kButton, parts.rows + (kRow - kButton) / 2, kButton, kButton);
     _panel.contentView.needsDisplay = YES;
 }
 
@@ -245,11 +248,11 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     const bool large = self.large;
     NSScreen* screen = _panel.screen ?: NSScreen.mainScreen;
     const NSSize saved = NSSizeFromString([settingsStore() stringForKey:kSizes[large]] ?: @""), room = [_panel contentRectForFrameRect:screen.visibleFrame].size;
-    const layout::Size content = layout::fitted({saved.width, saved.height}, large, {room.width, room.height}), least = layout::least(large);
+    const layout::Size content = layout::fitted({saved.width, saved.height}, large, {room.width, room.height}, self.wheel, self.count);
     const NSRect old = _panel.frame;
     const NSSize size = [_panel frameRectForContentRect:NSMakeRect(0, 0, content.w, content.h)].size;
     const NSRect frame = {NSMakePoint(old.origin.x, NSMaxY(old) - size.height), size};
-    _panel.contentMinSize = NSMakeSize(least.w, least.h);
+    _panel.contentMinSize = NSMakeSize(layout::leastWidth(large), layout::leastHeight(large, INFINITY, self.wheel, self.count));
     [_panel setFrame:{[self keep:frame on:screen], size} display:NO];
 }
 
@@ -272,6 +275,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     _mix->colourAt = [weak](double t) { return [weak mixAt:t]; };
     _mix->onPick = [weak](double t) { [weak chooseMix:t]; };
     _wheel->onPick = _strip->onPick = [weak](Rgb c) { [weak chooseRgb:c]; };
+    _wheel->onCount = [weak] { [weak applySize]; };
 }
 
 - (void)choose:(Tone)tone {
@@ -392,6 +396,12 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
     if (_timer) [settingsStore() setObject:NSStringFromPoint(_panel.frame.origin) forKey:kOrigin];  // not while it is being built
 }
 - (void)windowDidResize:(NSNotification*)note { [self arrange]; }
+// A narrow window has to be higher than a wide one.
+- (NSSize)windowWillResize:(NSWindow*)window toSize:(NSSize)size {
+    const NSSize content = [window contentRectForFrameRect:{NSZeroPoint, size}].size;
+    const CGFloat least = std::ceil(layout::leastHeight(self.large, content.width, self.wheel, self.count));
+    return NSMakeSize(size.width, size.height + std::max(0.0, least - content.height));
+}
 - (void)windowDidEndLiveResize:(NSNotification*)note {
     [self arrange];
     [settingsStore() setObject:NSStringFromSize(_panel.contentView.frame.size) forKey:kSizes[self.large]];

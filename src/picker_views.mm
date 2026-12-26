@@ -10,7 +10,7 @@ using namespace turbo::look;
 
 namespace {
 
-constexpr CGFloat kRing = 6, kKnob = 6, kGrey = 5;
+constexpr CGFloat kRing = 6, kThick = 8, kGrey = 3, kKnob = 5, kKnobHigh = 14;  // the row around a slider can be pressed too
 constexpr int kSamples = 96, kHues = 540, kMostPixels = 488;  // the colours run so evenly that more would not show
 constexpr double kStep = 0.01;
 
@@ -228,7 +228,8 @@ void mark(NSPoint at, Rgb inside) {
 - (BOOL)mouseDownCanMoveWindow { return NO; }
 
 - (void)drawRect:(NSRect)dirty {
-    const NSRect frame = NSInsetRect(self.bounds, kKnob / 2, 3);
+    const CGFloat middle = std::round(self.bounds.size.height / 2);
+    const NSRect frame = NSMakeRect(kKnob / 2, middle - kThick / 2, self.bounds.size.width - kKnob, kThick);
     [self preparePictures];
     NSBezierPath* box = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(frame, 0.5, 0.5) xRadius:kRadius - 1 yRadius:kRadius - 1];
     [NSGraphicsContext saveGraphicsState];
@@ -240,7 +241,7 @@ void mark(NSPoint at, Rgb inside) {
     [box stroke];
     if (position < 0) return;
     const CGFloat x = std::round(frame.origin.x + position * frame.size.width - kKnob / 2);
-    NSBezierPath* knob = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(x + 0.5, 0.5, kKnob - 1, self.bounds.size.height - 1) xRadius:1.5 yRadius:1.5];
+    NSBezierPath* knob = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(x + 0.5, middle - kKnobHigh / 2 + 0.5, kKnob - 1, kKnobHigh - 1) xRadius:1.5 yRadius:1.5];
     [[NSColor colorWithWhite:0.93 alpha:1] setFill];
     [knob fill];
     [[NSColor colorWithWhite:0.15 alpha:1] setStroke];

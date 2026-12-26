@@ -16,33 +16,42 @@ static void check(bool ok, const char* what, double value) { printf("%s  %s (%.4
 static int byte(double v) { return int(std::lround(v * 255)); }
 static int apart(Rgb a, Rgb b) { return std::max({std::abs(byte(a.r) - byte(b.r)), std::abs(byte(a.g) - byte(b.g)), std::abs(byte(a.b) - byte(b.b))}); }
 
-static bool within(layout::Box inner, layout::Box outer) {
-    return inner.w > 0 && inner.h > 0 && inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
-}
-
 static void checkLayout() {
-    const layout::Parts large = layout::arrange(layout::usual(true), true), small = layout::arrange(layout::usual(false), false);
-    const layout::Box wheel = layout::wheelAbove({large.wheel.w, large.wheel.h});
-    check(large.plane.w == 244 && large.plane.h == 244 && small.plane.w == 150 && small.plane.h == 150 && large.swatches.h == 72 && wheel.w == 188,
-          "the picker looks as before at its usual sizes, board", large.plane.h);
-    int wrong = 0;
-    double least = 1e9;
-    for (bool big : {false, true})
-        for (double w = layout::least(big).w; w <= 1600; w += 37)
-            for (double h = layout::least(big).h; h <= 1400; h += 31) {
-                const layout::Parts p = layout::arrange({w, h}, big);
-                const layout::Box window{0, 0, w, h}, plane = layout::square(p.plane), ring = big ? layout::wheelAbove({p.wheel.w, p.wheel.h}) : layout::square({0, 0, p.wheel.w, p.wheel.h});
-                const double sliders = p.rows + (big ? layout::kRows : 1) * layout::kRow;
-                const bool fine = within(p.plane, window) && within(plane, p.plane) && within(ring, {0, 0, p.wheel.w, p.wheel.h}) && within(p.wheel, window) &&
-                                  p.plane.y >= sliders && (!big || (p.swatches.y + p.swatches.h <= p.rows && ring.y >= layout::kWheelRows * layout::kRow));
-                wrong += !fine;
-                least = std::min({least, plane.w, ring.w});
-            }
-    check(!wrong, "nothing overlaps or leaves the window at any size, wrong sizes", wrong);
-    check(least >= 100, "the board stays large enough to pick from, points", least);
-    const layout::Size none = layout::fitted({0, 0}, true, {2000, 1200}), tiny = layout::fitted({1, 1}, true, {2000, 1200}), huge = layout::fitted({9000, 9000}, true, {1300, 800});
-    check(none.w == 264 && none.h == 440 && tiny.w == layout::least(true).w && tiny.h == layout::least(true).h && huge.w == 1300 && huge.h == 800,
-          "a saved size is kept usable, width", huge.w);
+    using namespace layout;
+    double board = 1e9, over = 0, row = 1e9, square = 0, empty = 0;
+    int covered = 0, beside = 0;
+    for (bool large : {false, true})
+        for (int count : {-1, 0, 3, 6})  // -1: the plane, which has its own four
+            for (double w = leastWidth(large); w <= 1600; w += 13)
+                for (double h = std::ceil(leastHeight(large, w, count >= 0, count < 0 ? kRows : count)); h <= 1100; h += 7) {
+                    const Parts p = arrange({w, h}, large, count >= 0, count < 0 ? kRows : count);
+                    const Box &b = p.board, &c = p.choice, &t = p.sliders, &s = p.swatches;
+                    board = std::min({board, b.w, b.h});
+                    row = std::min(row, p.row);
+                    for (const Box& x : {b, c, t, s}) over = std::max({over, -x.x, -x.y, x.x + x.w - w, x.y + x.h - h});
+                    const bool aside = b.x + b.w <= t.x;
+                    bool clear = aside || b.y >= t.y + t.h;
+                    if (large && count >= 0) clear = clear && c.y >= t.y + t.h && (aside || b.y >= c.y + c.h);
+                    if (p.swatchRows) {
+                        clear = clear && t.y >= s.y + s.h;
+                        square = std::max(square, std::fabs((s.w + kSwatchGap) / p.columns - (s.h - kSwatchHead + kSwatchGap) / p.swatchRows));
+                    }
+                    covered += !clear;
+                    if (aside) ++beside;
+                    else if (large) empty = std::max(empty, (b.h - b.w) / ((w - 2 * kMargin + kSwatchGap) / p.columns));
+                }
+    check(board >= 100, "the board stays large enough to pick from, points", board);
+    check(row >= kRow, "the sliders keep their height, points", row);
+    check(over < 1e-6, "nothing leaves the window at any size, points over", over);
+    check(!covered, "no part covers another, wrong sizes", covered);
+    check(square < 1, "swatches are square, points off", square);
+    check(empty < 1.05, "a high window leaves about a row of swatches empty at most, rows", empty);
+    check(beside > 0, "a wide window puts the board beside the sliders, sizes", beside);
+    const Parts usual = arrange(layout::usual(true), true, false, kRows), turned = arrange(layout::usual(true), true, true, 3), small = arrange(layout::usual(false), false, false, kRows);
+    check(usual.columns == 10 && usual.swatchRows == 2 && usual.board.h > 243 && usual.board.y == turned.board.y && usual.swatches.h == turned.swatches.h && small.board.w == 150 && small.board.h == 150,
+          "the usual picker is as before, and the same with either board", usual.board.h);
+    const Size room{1300, 800}, none = fitted({0, 0}, true, room, false, kRows), tiny = fitted({1, 1}, true, room, true, 6), huge = fitted({9000, 9000}, true, room, false, kRows);
+    check(none.w == 264 && none.h == 440 && tiny.w == leastWidth(true) && tiny.h == leastHeight(true, tiny.w, true, 6) && huge.w == 1300 && huge.h == 800, "a saved size is kept usable, height", tiny.h);
 }
 
 static void checkWheel() {

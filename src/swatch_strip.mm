@@ -20,7 +20,7 @@ Rgb unpacked(long v) { return {(v >> 16 & 255) / 255.0, (v >> 8 & 255) / 255.0, 
 std::vector<Rgb> load(NSString* key) {
     std::vector<Rgb> colours;
     for (id value in [settingsStore() arrayForKey:key])
-        if ([value isKindOfClass:NSNumber.class] && colours.size() < kSwatches) colours.push_back(unpacked([value longValue]));
+        if ([value isKindOfClass:NSNumber.class] && colours.size() < kMostSwatches) colours.push_back(unpacked([value longValue]));
     return colours;
 }
 
@@ -106,10 +106,16 @@ std::vector<Rgb> without(const std::vector<Rgb>& colours, Rgb unwanted) {
     _keep.toolTip = _keep.accessibilityLabel = name;
 }
 
-- (void)fit:(NSRect)frame {
-    self.frame = frame;
-    const CGFloat width = frame.size.width, head = frame.size.height - kHead;
-    _kept.frame = _painted.frame = NSMakeRect(0, 0, width, head);
+- (void)fit:(const layout::Parts&)parts {
+    self.frame = rect(parts.swatches);
+    const CGFloat width = parts.swatches.w, head = parts.swatches.h - kHead;
+    for (CSPMTSwatches* view in @[ _kept, _painted ]) {
+        view->columns = parts.columns;
+        view->rows = parts.swatchRows;
+        view.frame = NSMakeRect(0, 0, width, head);
+        view.needsDisplay = YES;
+    }
+    [self update];
     _keep.frame = NSMakeRect(width - kButton, head, kButton, kButton);
     CGFloat x = 0;
     for (CSPMTTab* tab in @[ _keptTab, _paintedTab ]) {
@@ -126,7 +132,7 @@ std::vector<Rgb> without(const std::vector<Rgb>& colours, Rgb unwanted) {
 - (void)update {
     const auto& kept = _kept->colours;
     const bool known = std::any_of(kept.begin(), kept.end(), [&](Rgb c) { return packed(c) == packed(_colour); });
-    _keep.enabled = !known && kept.size() < kSwatches;
+    _keep.enabled = !known && kept.size() < std::min(size_t(_kept->columns * _kept->rows), kMostSwatches);
 }
 
 - (void)setKept:(std::vector<Rgb>)colours {
@@ -149,7 +155,7 @@ std::vector<Rgb> without(const std::vector<Rgb>& colours, Rgb unwanted) {
     if (!before.empty() && packed(before.front()) == packed(colour)) return;
     std::vector<Rgb> colours = without(before, colour);
     colours.insert(colours.begin(), colour);
-    if (colours.size() > kSwatches) colours.pop_back();
+    if (colours.size() > kMostSwatches) colours.pop_back();
     _painted->colours = colours;
     _painted.needsDisplay = YES;
     save(colours, kPainted);
