@@ -1,7 +1,7 @@
 <p align="center">
   <img src="assets/readme/csp-mac-turbo-hero.svg" width="100%" alt="CSP Mac Turbo">
 </p>
-<p align="center"><strong>Paint with large brushes in CLIP STUDIO PAINT on Apple Silicon without waiting for the picture to catch up.</strong></p>
+<p align="center"><strong>Large brushes, smudging and liquify that keep up with the pen in CLIP STUDIO PAINT on Apple Silicon.</strong></p>
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%2013%2B%20%7C%20Apple%20Silicon-lightgrey?style=flat-square">
   <img alt="CLIP STUDIO PAINT 5.2.1, 5.0.4, 4.2.7" src="https://img.shields.io/badge/CLIP%20STUDIO%20PAINT-5.2.1%20%7C%205.0.4%20%7C%204.2.7-lightgrey?style=flat-square">
@@ -23,9 +23,12 @@
 
 - **Large brushes without the lag** — round, image-tip, dual, colour-mixing, thick-paint and ink brushes use all performance cores instead of two threads.
 - **Smudge, blur and finger tools that keep up** — even at very large sizes.
-- **Faster liquify** — a step takes about 10 ms at 1500 px and 11 ms at 2000 px.
+- **Faster liquify** — pushing large areas keeps up too, about 5 times as fast at 2000 px.
 - **Live colour adjustment** — the picture follows while you drag hue, levels and curves.
-- **Colour picker** — a small window over the canvas that shows every colour of the same lightness, so hue can change while light and shade stay. It follows CSP's colour and sets it directly, and can be pinned, shrunk or expanded. Expanded, it also mixes the main and sub colour, evenly or like paint: blue and yellow then give green. A button swaps the board for a colour wheel with HSV sliders, RGB sliders, both or none. Below are a palette of your own and the last colours painted with. Switch it on in the panel; each start of CSP begins without it.
+- **Colour picker** — a small window over the canvas that follows CSP's colour and sets it directly. It can be pinned, shrunk or expanded. Switch it on in the panel; each start of CSP begins without it.
+  - **Choosing** — every colour of the same lightness, so hue can change while light and shade stay, or a colour wheel with HSV sliders, RGB sliders, both or none.
+  - **Mixing** — the main and sub colour, evenly or like paint: blue and yellow then give green.
+  - **Palette and history** — colours of your own and the last ones painted with.
 - **Grey view** — ⌥⌘B or the button on the colour picker turns the canvas grey to check values, and back. Only the display changes, never the picture.
 - **Slow brush** — speeds up brushes with very dense dabs, in steps from 1 to 10. A higher step is faster and changes strokes slightly, so it is off by default.
 - **Control panel** — pause and resume at once, set shortcuts, open CSP, install, update or remove the plug-in, and export a log.
@@ -34,19 +37,17 @@
 
 <img src="assets/readme/screenshots/grey.webp" width="100%" alt="Van Gogh's Café Terrace at Night in CSP, in colour and in the grey view">
 
-| 4000×4000 canvas, M2 Pro | CSP alone | With CSP Mac Turbo |
+| Delay (4000×4000 canvas, M2 Pro) | CSP alone | With CSP Mac Turbo |
 | ------------------------ | --------- | ------------------ |
-| Watercolour round, 1000 px, delay | 0.55 s | 6 ms |
-| Colour-mixing round, 1000 px, delay | 360 ms | 1.5 ms |
-| Evenly mixing brush, 1500 px, delay | 6 s | 19 ms |
-| Smudge, 1500 px, delay | 0.3–0.5 s | 4–9 ms |
-| Blur, 1500 px, delay | 0.4–0.8 s | 3–9 ms |
-| Finger, 1500 px, delay | 4.7 s | 60–120 ms |
-| Wet watercolour, 100 px, delay | 140 ms | 14 ms |
-| Liquify, 2000 px, one step | 56 ms | 11 ms |
-| Hue slider, delay | 165–172 ms | 8–12 ms |
+| Evenly mixing brush, 1500 px | 6 s | 0.02 s |
+| Watercolour round, 1000 px | 0.55 s | 0.006 s |
+| Blur, 1500 px | 0.4–0.8 s | under 0.01 s |
+| Finger, 1500 px | 4.7 s | 0.06–0.12 s |
+| Smudge, 1500 px | 0.3–0.5 s | under 0.01 s |
+| Hue slider | 0.17 s | 0.01 s |
+| Liquify, 2000 px | 0.056 s | 0.011 s |
 
-Most brushes up to about 100 px already take only 3–4 ms in CSP, so they feel the same. When other programs keep the processor busy, the gain shrinks.
+Most brushes up to about 100 px are already fast in CSP, so they feel the same. Brushes made of very many small dots, such as glitter, gain less. When other programs keep the processor busy, the gain shrinks.
 
 ### Why CSP Mac Turbo
 
