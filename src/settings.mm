@@ -32,7 +32,7 @@ bool isOn(const char* key, bool otherwise) {
 namespace {
 
 constexpr char kChanged[] = "local.csp-mac-turbo.changed";
-constexpr char kGrey[] = "grey";
+constexpr char kGrey[] = "grey", kPickerShown[] = "picker";
 constexpr NSEventModifierFlags kModifiers =
     NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl | NSEventModifierFlagShift;
 
@@ -43,7 +43,7 @@ bool enabled() { return isOn("enabled", true); }
 
 uint32_t features() {
     return kBrushes | (isOn("liquify", true) ? kLiquify : 0) | (isOn("preview", true) ? kPreview : 0) | (isOn("spacing", false) ? kSpacing : 0) |
-           (isOn("picker", false) ? kPicker : 0);
+           (isOn(kPickerShown, false) ? kPicker : 0);
 }
 
 int spacingStep() {
@@ -124,7 +124,10 @@ void greetWhenOpen() {
 void watchSettings(void (*use)(bool, uint32_t)) {
     g_apply = use;
     loadedBuild();
-    [settingsStore() removeObjectForKey:@(kGrey)];  // every start is in colour
+    // Every start is in colour and without the picker.
+    [settingsStore() removeObjectForKey:@(kGrey)];
+    [settingsStore() removeObjectForKey:@(kPickerShown)];
+    notify_post(kChanged);
     int token;
     notify_register_dispatch(kChanged, &token, dispatch_get_main_queue(), ^(int) { apply(); });
     dispatch_async(dispatch_get_main_queue(), ^{ extend(NSApp.class, @selector(sendEvent:), g_sendEvent, SendEvent(&sendEvent)); });

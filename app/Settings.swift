@@ -51,6 +51,8 @@ enum Feature: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
     var isOnByDefault: Bool { self == .liquify || self == .preview }
+    /// CSP always starts in colour and without the picker.
+    var endsWithCSP: Bool { self == .picker || self == .grey }
     var name: String {
         switch self {
         case .liquify: say("液化", "Liquify")

@@ -193,10 +193,10 @@ final class Model: ObservableObject {
 
     private func readSettings() {
         isEnabled = settings.isEnabled
-        features = Set(Feature.allCases.filter(settings.isOn))
         shortcut = settings.shortcut
         greyShortcut = settings.greyShortcut
         isCSPOpen = running != nil
+        features = Set(Feature.allCases.filter { settings.isOn($0) && (isCSPOpen || !$0.endsWithCSP) })
         hasGrey = current?.plugin?.hasGrey ?? true
         spacingStep = settings.spacingStep
         language = Language.current

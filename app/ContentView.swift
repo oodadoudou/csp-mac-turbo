@@ -116,8 +116,7 @@ struct ContentView: View {
     private func isAvailable(_ feature: Feature) -> Bool {
         switch feature {
         case .liquify, .preview, .spacing: isInstalled && model.isEnabled
-        case .picker: isInstalled
-        case .grey: isInstalled && model.isCSPOpen  // CSP always starts in colour
+        case .picker, .grey: isInstalled && model.isCSPOpen
         }
     }
 
