@@ -4,6 +4,7 @@
 
 #include <vector>
 
+#include "blur.h"
 #include "compositor.h"
 #include "dab.h"
 #include "dev.h"
@@ -13,7 +14,10 @@
 #include "liquify.h"
 #include "log.h"
 #include "mix.h"
+#include "pickup.h"
+#include "smear.h"
 #include "paint.h"
+#include "parallel.h"
 #include "picker.h"
 #include "preview.h"
 #include "settings.h"
@@ -39,6 +43,8 @@ std::vector<Replacement> replacements() {
         with("paintNormalColours", paintNormalColours),       with("paintMultiply", paintMultiply),
         with("edgeDistance", edgeDistance),                   with("texturePixel", texturePixel),
         with("waitForWorker", waitForWorker),                 with("compositeTiles", compositeTiles),
+        with("compositePrepared", compositePrepared),         with("blurAcross", blurAcross),
+        with("blurDown", blurDown),
         with("warpFieldNearest", warpFieldNearest, kLiquify), with("warpFieldSmooth", warpFieldSmooth, kLiquify),
         with("warpImageNearest", warpImageNearest, kLiquify), with("warpImageSmooth", warpImageSmooth, kLiquify),
         with("previewEvent", previewEvent, kPreview),         with("hsvStep", hsvStep, kPreview),
@@ -50,7 +56,14 @@ std::vector<Replacement> replacements() {
         with("dabFlatRound", dabFlatRound),                   with("dabTip", dabTip),
         with("dabUprightTip", dabUprightTip),                 with("placeDab", placeDab, kSpacing),
         with("mixTip", mixTip),                               with("mixRound", mixRound),
-        with("mixSolid", mixSolid),
+        with("mixSolid", mixSolid),                           with("mixSumRound", mixSumRound),
+        with("mixSumTip", mixSumTip),                         with("tipRoundFull", tipRoundFull),
+        with("smearSum", smearSum),                           with("smearSolid", smearSolid),
+        with("smearRound", smearRound),                       with("smearTip", smearTip),
+        with("colourRound", colourRound),                     with("colourTip", colourTip),
+        with("blurRound", blurRound),                         with("blurTip", blurTip),
+        with("parallelLoop", parallelLoop),
+        with("pickupCopy", pickupCopy),                       with("pickupMix", pickupMix),
     };
 #if TURBO_DEV
     dev::wrap(list);
@@ -69,6 +82,9 @@ void linkOriginals() {
     g_cspPaint = {cspVersion<void(void*, uint64_t, uint64_t)>("paintNormal"), cspVersion<void(void*, uint64_t, uint64_t)>("paintNormalColours"),
                   cspVersion<void(void*, uint64_t, uint64_t)>("paintMultiply")};
     g_cspCompositeTiles = cspVersion<void(void*, uint64_t, uint64_t)>("compositeTiles");
+    g_cspBlurAcross = cspVersion<std::remove_pointer_t<BlurAcrossFn>>("blurAcross");
+    g_cspBlurDown = cspVersion<std::remove_pointer_t<BlurDownFn>>("blurDown");
+    g_cspCompositePrepared = cspVersion<void(void*, uint64_t, uint64_t)>("compositePrepared");
     link(g_cspWarpFieldNearest, "warpFieldNearest");
     link(g_cspWarpFieldSmooth, "warpFieldSmooth");
     link(g_cspWarpImageNearest, "warpImageNearest");
@@ -92,7 +108,18 @@ void linkOriginals() {
     link(g_cspMix.tip, "mixTip");
     link(g_cspMix.round, "mixRound");
     link(g_cspMix.solid, "mixSolid");
-    g_cspTips = {cspVersion<void(void*, int, int, int)>("tipImageSmoothFull"), cspVersion<void(void*, int, int, int)>("tipImageNearestFull")};
+    link(g_cspMix.sumRound, "mixSumRound");
+    link(g_cspMix.sumTip, "mixSumTip");
+    link(g_cspSmear.sum, "smearSum");
+    link(g_cspSmear.solid, "smearSolid");
+    link(g_cspSmear.round, "smearRound");
+    link(g_cspSmear.tip, "smearTip");
+    link(g_cspSmear.colourRound, "colourRound");
+    link(g_cspSmear.colourTip, "colourTip");
+    link(g_cspSmear.blurRound, "blurRound");
+    link(g_cspSmear.blurTip, "blurTip");
+    link(g_cspPickup.copy, "pickupCopy");
+    link(g_cspParallelLoop, "parallelLoop");
 }
 
 // CSP unloads filter plug-ins it has not used for a while; redirected code must stay.

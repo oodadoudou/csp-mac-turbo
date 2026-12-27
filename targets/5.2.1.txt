@@ -22,6 +22,7 @@ jobDab 0x102e7ebb0
 jobComposite 0x102e7ee54
 waitForWorker 0x102e7ea14
 compositeTiles 0x102e5dae0
+compositePrepared 0x102e5d304
 warpFieldNearest 0x102fc6060
 warpFieldSmooth 0x102fc57fc
 warpImageNearest 0x102fca4c0
@@ -42,6 +43,25 @@ dabFlatRound 0x102e8c5c4
 dabTip 0x102e8e078
 dabUprightTip 0x102e8d73c
 placeDab 0x102e9ad60
+mixTip 0x102e952e8
+mixRound 0x102e92498
+mixSolid 0x102e92874
+mixSumRound 0x102e9228c
+mixSumTip 0x102e95060
+tipRoundFull 0x102e91cc0
+smearSum 0x102e93b98
+smearSolid 0x102e93d04
+smearRound 0x102e93f04
+smearTip 0x102e943f8
+colourRound 0x102e919ec
+colourTip 0x102e94950
+blurRound 0x102e93068
+blurTip 0x102e95ad4
+pickupCopy 0x102a2a5f8
+pickupMix 0x102e5a574
+parallelLoop 0x1039fdb54
+blurAcross 0x102e55570
+blurDown 0x102e5576c
 
 # Called or read, not redirected.
 use colourState 0x105b57f68
@@ -51,6 +71,7 @@ use colourMayChange 0x100d292b0
 use dialogIsOpen 0x102b50394
 use surfaceWidth 0x1041223f8
 use surfaceHeight 0x104122400
+use surfaceEmpty 0x10411f450
 use iteratorInit 0x104128a0c
 use iteratorLock 0x104128bec
 use iteratorSeek 0x104128cb8
@@ -87,6 +108,9 @@ use hsvSelectionAt 0x1036a8d98
 use hsvSelection 0x1036a8dfc
 use hsvTouched 0x1036a9694
 use hsvDone 0x1036a8cec
+use mixCurves 0x105a6d998
+use blurRow 0x102e570ac
+use blurColumn 0x102e576f8
 
 # How CSP lays out its data; see src/csp_layout.h.
 layout compositorSize 0x1e8

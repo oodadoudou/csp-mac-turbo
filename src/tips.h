@@ -11,10 +11,5 @@ void tipImageNearest(void* self, int left, int right);                          
 // The same image tips with paper texture, selection bitmap or "darken" accumulation.
 void tipImageSmoothFull(void* self, int left, int right, int y);
 void tipImageNearestFull(void* self, int left, int right, int y);
-
-using ImageTipFn = void (*)(void* self, int left, int right, int y);
-struct CspTips {
-    ImageTipFn smoothFull, nearestFull;
-};
-extern CspTips g_cspTips;  // CSP's own versions, for coloured tips
+void tipRoundFull(void* self, int left, int right, int y, unsigned opacity);  // any round tip
 }  // namespace turbo

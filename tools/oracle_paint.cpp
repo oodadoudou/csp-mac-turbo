@@ -10,6 +10,7 @@
 #include "../src/edge.h"
 #include "../src/paint.h"
 #include "../src/texture.h"
+#include "../src/tip_tiles.h"
 #include "image.h"
 #include "texture_settings.h"
 
@@ -26,7 +27,8 @@ struct Tiled {
     alignas(16) char grid[0x140]{};
     Tiled(int w, int h, int tile, int bpp) : w(w), h(h), tile(tile), bpp(bpp), data(size_t(w) * h * bpp) {
         at<void*>(iterator, 0x8) = grid;
-        at<Tiled*>(iterator, 0x130) = this;
+        at<Tiled*>(grid, 0x138) = this;  // copies of the iterator keep the surface
+        at<int>(iterator, 0xa8) = at<int>(iterator, 0xac) = tile;
         const int across = (w + tile - 1) / tile;
         at<int>(grid, 0x68) = w;
         at<int>(grid, 0x6c) = h;
@@ -47,7 +49,8 @@ struct Tiled {
 static long g_refused = 0;
 
 extern "C" void standInSeek(void* it, int x, int y) {
-    Tiled& t = *at<Tiled*>(it, 0x130);
+    Tiled& t = *at<Tiled*>(at<void*>(it, 0x8), 0x138);
+    if (x == -1 && y == -1) return;  // gives the tile back
     if (!csp::locked(it).contains(x, y)) {
         ++g_refused;
         at<csp::Rect>(it, 0x70) = {};
@@ -105,7 +108,23 @@ static bool verifyTexture() {
         }
         pixels += n;
     }
-    printf("%-24s identical over %ld pixels, 4000 settings\n", "texture", pixels);
+    // pixel by pixel, as the compositor asks for a brush and its second brush
+    for (int round = 0; round < 1000; ++round) {
+        TextureScene first(1 + pick(200), 1 + pick(200)), second(1 + pick(200), 1 + pick(200));
+        const TipTiles tiles(first.tiles.iterator);
+        if (!tiles.usable()) return printf("  no tiles held\n"), false;  // the second is read through its iterator
+        const TextureAhead ahead({at<int>(first.raw, 0x28) ? first.raw : nullptr, &tiles}, {});
+        for (int row = 0; row < 3; ++row) {
+            const int n = 1 + pick(200), x = int(pick(8000)) - 1000, y = int(pick(8000)) - 1000;
+            for (int i = 0; i < n; ++i)
+                for (TextureScene* t : {&first, &second}) {
+                    const int m = int(coverage()), want = csp(t->raw, m, x + i, y), got = texturePixel(t->raw, m, x + i, y);
+                    if (want != got) return printf("  texture ahead, mode %d round %d: csp %d ours %d\n", at<int>(t->raw, 0x48), round, want, got), false;
+                }
+            pixels += 2 * n;
+        }
+    }
+    printf("%-24s identical over %ld pixels, 6000 settings\n", "texture", pixels);
     return true;
 }
 
@@ -290,6 +309,7 @@ int main(int argc, char** argv) {
     char* image = loadImage(argv[1]);
     csp::g_image = image;
     patchJump(image, address::iteratorSeek, reinterpret_cast<const void*>(&standInSeek));
+    patchJump(image, address::iteratorEnd, reinterpret_cast<const void*>(+[](void*) {}));
     patchJump(image, address::freeMemory, reinterpret_cast<const void*>(static_cast<void (*)(void*)>(&::operator delete)));
     patchJump(image, address::getMemory, reinterpret_cast<const void*>(static_cast<void* (*)(size_t)>(&::operator new)));
     patchJump(image, address::copyMemory, reinterpret_cast<const void*>(&memcpy));

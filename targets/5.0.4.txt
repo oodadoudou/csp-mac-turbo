@@ -22,6 +22,7 @@ jobDab 0x102434770
 jobComposite 0x1024349fc
 waitForWorker 0x1024345d4
 compositeTiles 0x1024146d8
+compositePrepared 0x102413f24
 warpFieldNearest 0x10256c378
 warpFieldSmooth 0x10256bb04
 warpImageNearest 0x102570690
@@ -45,6 +46,22 @@ placeDab 0x10244ee8c
 mixTip 0x10244acb4
 mixRound 0x102447fd0
 mixSolid 0x102448378
+mixSumRound 0x102447dc4
+mixSumTip 0x10244aa2c
+tipRoundFull 0x1024477f8
+smearSum 0x102449594
+smearSolid 0x1024496f4
+smearRound 0x1024498f0
+smearTip 0x102449de4
+colourRound 0x102447524
+colourTip 0x10244a33c
+blurRound 0x102448af8
+blurTip 0x10244b3f8
+pickupCopy 0x10202cab8
+pickupMix 0x1024111c4
+parallelLoop 0x102efb8ec
+blurAcross 0x10240c1e8
+blurDown 0x10240c3e4
 
 # Called or read, not redirected.
 use colourState 0x104c8e698
@@ -54,6 +71,7 @@ use colourMayChange 0x100c469fc
 use dialogIsOpen 0x10214ba30
 use surfaceWidth 0x1035c6a2c
 use surfaceHeight 0x1035c6a34
+use surfaceEmpty 0x1035c3c04
 use iteratorInit 0x1035ccc20
 use iteratorLock 0x1035cce08
 use iteratorSeek 0x1035cced4
@@ -68,6 +86,9 @@ use freeMemory 0x103b13850
 use getMemory 0x103b13880
 use copyMemory 0x103b15a94
 use dabMix 0x10244159c
+use mixCurves 0x104ba9820
+use blurRow 0x10240dd24
+use blurColumn 0x10240e370
 use edgeApply 0x10245ebf8
 use edgeNoise 0x1044566a8
 use callWorker 0x1005a2ea8

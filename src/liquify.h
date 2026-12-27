@@ -2,7 +2,7 @@
 #include "csp_layout.h"
 
 namespace turbo {
-// CSP warps with one thread. These run its own per-tile code on bands of rows at the same time.
+// CSP warps with one thread and looks for the tile of every pixel it reads. These read the tiles directly, with all cores.
 using WarpFieldFn = void (*)(void* self, void* to, void* dab, void* from, void* selection, const csp::Rect* toRect, const csp::Rect* dabRect,
                              int shrink, int grow, uint64_t selectionOffset);
 using WarpImageFn = void (*)(void* to, void* field, void* from, const csp::Rect* toRect);

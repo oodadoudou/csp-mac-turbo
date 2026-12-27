@@ -22,6 +22,7 @@ jobDab 0x102866670
 jobComposite 0x102866904
 waitForWorker 0x1028664e8
 compositeTiles 0x102845a0c
+compositePrepared 0x102845228
 warpFieldNearest 0x1029a77fc
 warpFieldSmooth 0x1029a6f90
 warpImageNearest 0x1029abc18
@@ -40,6 +41,25 @@ dabHardRound 0x1028744f4
 dabTip 0x102875b30
 dabUprightTip 0x1028751ac
 placeDab 0x102880ef8
+mixTip 0x10287cb9c
+mixRound 0x102879ed4
+mixSolid 0x10287a278
+mixSumRound 0x102879cc8
+mixSumTip 0x10287c914
+tipRoundFull 0x102879700
+smearSum 0x10287b470
+smearSolid 0x10287b5d0
+smearRound 0x10287b7d0
+smearTip 0x10287bcc0
+colourRound 0x102879434
+colourTip 0x10287c220
+blurRound 0x10287a9f4
+blurTip 0x10287d2e4
+pickupCopy 0x1024829b8
+pickupMix 0x102842538
+parallelLoop 0x1032fea9c
+blurAcross 0x10283d594
+blurDown 0x10283d790
 
 # Called or read, not redirected.
 use colourState 0x105145df8
@@ -49,6 +69,7 @@ use colourMayChange 0x100c81550
 use dialogIsOpen 0x1025a5440
 use surfaceWidth 0x103a04dac
 use surfaceHeight 0x103a04db4
+use surfaceEmpty 0x103a01f48
 use iteratorInit 0x103a0b65c
 use iteratorLock 0x103a0b834
 use iteratorSeek 0x103a0b900
@@ -77,6 +98,9 @@ use sendMessage 0x1025b9040
 use windowTable 0x104e076e0
 use documentsTable 0x104e6ffe0
 use canvasTable 0x104e26078
+use mixCurves 0x105063420
+use blurRow 0x10283f0a8
+use blurColumn 0x10283f708
 # How CSP lays out its data; see src/csp_layout.h.
 layout compositorSize 0x1e0
 layout edgeSize 0x168

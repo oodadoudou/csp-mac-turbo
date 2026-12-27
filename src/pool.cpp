@@ -25,11 +25,17 @@ struct Job {
     bool fromMain;  // CSP's workers are probably idle, so their cores are free
     std::atomic<int> next{0}, done{0};
 
-    int work() noexcept {  // unwinding would pull the job from under the helpers
+    // `longest` receives the time of the longest part done here.
+    int work(uint64_t* longest = nullptr) noexcept {  // unwinding would pull the job from under the helpers
         int finished = 0;
+        uint64_t began = longest ? mach_absolute_time() : 0;
         for (int i; (i = next.fetch_add(1)) < count; ++finished) {
             task(context, i);
             done.fetch_add(1);
+            if (!longest) continue;
+            const uint64_t now = mach_absolute_time();
+            *longest = std::max(*longest, now - began);
+            began = now;
         }
         return finished;
     }
@@ -57,9 +63,9 @@ public:
         for (int now; helper >= (now = active_.load());) active_.wait(now);
     }
 
-    void report(uint64_t waited, uint64_t onePart) {
+    void report(uint64_t waited, uint64_t longestPart) {
         const int now = active_.load(std::memory_order_relaxed);
-        if (waited > slack_ + 2 * onePart) {
+        if (waited > slack_ + 2 * longestPart) {
             good_.store(0, std::memory_order_relaxed);
             patience_.store(std::min(patience_.load(std::memory_order_relaxed) * 2, kLongestPatience), std::memory_order_relaxed);
             active_.store(now / 2);
@@ -115,14 +121,14 @@ public:
             wake(helpersIdle_);
             if (job.fromMain) wake(standInsIdle_);
         }
-        const uint64_t start = mach_absolute_time();
-        const int mine = job.work();
+        uint64_t longest = 0;
+        const int mine = job.work(&longest);
         if (!slot) return;
         const uint64_t finished = mach_absolute_time();
         while (job.done.load() < job.count) relax();
         slot->job.store(nullptr);
         while (slot->visitors.load()) relax();
-        if (mine) crew_.report(mach_absolute_time() - finished, (finished - start) / mine);
+        if (mine) crew_.report(mach_absolute_time() - finished, longest);
     }
 
     // Stand-ins take the place of CSP's workers, so they leave alone what those workers have started.

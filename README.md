@@ -22,7 +22,8 @@
 ### Features
 
 - **Large brushes without the lag** — round, image-tip, dual, colour-mixing, thick-paint and ink brushes use all performance cores instead of two threads.
-- **Faster liquify** — each step takes about a quarter of the time.
+- **Smudge, blur and finger tools that keep up** — even at very large sizes.
+- **Faster liquify** — a step takes about 10 ms at 1500 px and 11 ms at 2000 px.
 - **Live colour adjustment** — the picture follows while you drag hue, levels and curves.
 - **Colour picker** — a small window over the canvas that shows every colour of the same lightness, so hue can change while light and shade stay. It follows CSP's colour and sets it directly, and can be pinned, shrunk or expanded. Expanded, it also mixes the main and sub colour, evenly or like paint: blue and yellow then give green. A button swaps the board for a colour wheel with HSV sliders, RGB sliders, both or none. Below are a palette of your own and the last colours painted with. Switch it on in the panel; each start of CSP begins without it.
 - **Grey view** — ⌥⌘B or the button on the colour picker turns the canvas grey to check values, and back. Only the display changes, never the picture.
@@ -37,8 +38,12 @@
 | ------------------------ | --------- | ------------------ |
 | Watercolour round, 1000 px, delay | 0.55 s | 6 ms |
 | Colour-mixing round, 1000 px, delay | 360 ms | 1.5 ms |
+| Evenly mixing brush, 1500 px, delay | 6 s | 19 ms |
+| Smudge, 1500 px, delay | 0.3–0.5 s | 4–9 ms |
+| Blur, 1500 px, delay | 0.4–0.8 s | 3–9 ms |
+| Finger, 1500 px, delay | 4.7 s | 60–120 ms |
 | Wet watercolour, 100 px, delay | 140 ms | 14 ms |
-| Liquify, 1000 px, one step | 26–32 ms | 7 ms |
+| Liquify, 2000 px, one step | 56 ms | 11 ms |
 | Hue slider, delay | 165–172 ms | 8–12 ms |
 
 Most brushes up to about 100 px already take only 3–4 ms in CSP, so they feel the same. When other programs keep the processor busy, the gain shrinks.

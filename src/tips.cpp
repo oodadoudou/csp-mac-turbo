@@ -5,12 +5,12 @@
 #include <cstring>
 
 #include "csp_layout.h"
+#include "round_rows.h"
 #include "texture.h"
+#include "tip_pixels.h"
 #include "tip_rows.h"
 
 namespace turbo {
-
-CspTips g_cspTips{};
 
 namespace {
 
@@ -83,13 +83,9 @@ void imageTip(void* self, int left, int right) {
     row.finish(count);
 }
 
+// `row(i)` gives eight pixels; without `spreads` the texture leaves pixels outside the tip alone.
 template <class Row>
-void imageTipFull(void* self, int left, int right, int y, ImageTipFn csp) {
-    // Coloured tips and tips stored as tiles are left to CSP.
-    if (!at<int>(self, 0x90) || at<int>(self, csp::inPlotter(0x228)) & 0x30) return csp(self, left, right, y);
-    const int count = right - left + 1;
-    if (count <= 0) return;
-    const Row row(self);
+void dressed(void* self, int left, int count, int y, const Row& row, bool spreads) {
     const Bitmap selected(self, y);
     void* texture = at<int>(self, 0x1e8) ? at<void*>(self, 0x38) : nullptr;
     const Stroke whole(self);
@@ -109,14 +105,28 @@ void imageTipFull(void* self, int left, int right, int y, ImageTipFn csp) {
             for (int i = 0; i < n; ++i) coverage[i] = selected.has(left + start + i) ? coverage[i] : 0;
         if (texture && open) {
             textureRow(texture, left + start, y, n, coverage, textured);
-            for (int i = 0; i < n; ++i) coverage[i] = coverage[i] ? textured[i] : 0;
+            for (int i = 0; i < n; ++i) coverage[i] = coverage[i] || (spreads && (!selected.line || selected.has(left + start + i))) ? textured[i] : 0;
         }
         Stroke s = whole;
         s.dst += start;
         if (s.floor) s.floor += start;
         sweep(s, n, [&](int i) { return Wide{vld1q_u32(coverage + i), vld1q_u32(coverage + i + 4)}; });
     }
-    row.finish(count);
+}
+
+template <class Row>
+void imageTipFull(void* self, int left, int right, int y) {
+    const int count = right - left + 1;
+    if (count <= 0) return;
+    if (at<int>(self, 0x90) && tipKind(self) == TipKind::plain) {
+        const Row row(self);
+        dressed(self, left, count, y, row, false);
+        return row.finish(count);
+    }
+    withTip(self, [&](const auto& tip) {
+        dressed(self, left, count, y, [&](int i) { return tip.darkness(i); }, false);
+        tip.finish(count);
+    });
 }
 
 }  // namespace
@@ -166,10 +176,20 @@ void tipRoundRotated(void* self, int left, int right, int y, unsigned opacity) {
     });
 }
 
+void tipRoundFull(void* self, int left, int right, int y, unsigned opacity) {
+    const RoundCoverage tip(self, y, opacity);
+    if (tip.outside() || right < left) return;
+    dressed(self, left, right - left + 1, y, [&](int i) {
+        uint32_t v[kStep];
+        tip.read(left + i, kStep, v);
+        return Wide{vld1q_u32(v), vld1q_u32(v + 4)};
+    }, true);
+}
+
 void tipImageNearest(void* self, int left, int right) { imageTip<NearestRow>(self, left, right); }
 void tipImageSmooth(void* self, int left, int right) { imageTip<SmoothRow>(self, left, right); }
 
-void tipImageNearestFull(void* self, int left, int right, int y) { imageTipFull<NearestRow>(self, left, right, y, g_cspTips.nearestFull); }
-void tipImageSmoothFull(void* self, int left, int right, int y) { imageTipFull<SmoothRow>(self, left, right, y, g_cspTips.smoothFull); }
+void tipImageNearestFull(void* self, int left, int right, int y) { imageTipFull<NearestRow>(self, left, right, y); }
+void tipImageSmoothFull(void* self, int left, int right, int y) { imageTipFull<SmoothRow>(self, left, right, y); }
 
 }  // namespace turbo

@@ -17,6 +17,9 @@ flags=(-std=c++20 -O3 -mcpu=apple-m1 -Wall "-Ibuild/$version/gen")
 clang++ "${flags[@]}" tools/oracle.cpp src/kernels.cpp src/pool.cpp src/log.cpp -o "$tmp/oracle" &
 clang++ "${flags[@]}" tools/oracle_tips.cpp src/tips.cpp src/texture.cpp -o "$tmp/oracle_tips" &
 clang++ "${flags[@]}" tools/oracle_mix.cpp src/mix.cpp src/texture.cpp -o "$tmp/oracle_mix" &
+clang++ "${flags[@]}" tools/oracle_smear.cpp src/mix.cpp src/tips.cpp src/smear.cpp src/blurred.cpp src/pickup.cpp src/pool.cpp src/log.cpp src/texture.cpp -o "$tmp/oracle_smear" &
+clang++ "${flags[@]}" tools/oracle_blur.cpp src/blur.cpp src/pool.cpp src/log.cpp -o "$tmp/oracle_blur" &
+clang++ "${flags[@]}" tools/oracle_liquify.cpp src/liquify.cpp src/pool.cpp src/log.cpp -o "$tmp/oracle_liquify" &
 clang++ "${flags[@]}" tools/oracle_paint.cpp src/paint.cpp src/edge.cpp src/texture.cpp src/pool.cpp src/log.cpp -o "$tmp/oracle_paint" &
 clang++ "${flags[@]}" -fobjc-arc tools/hook_host.mm -framework AppKit -o "$tmp/hook_host" &
 clang++ "${flags[@]}" tools/colour_test.cpp src/colour.cpp src/hsv.cpp src/pigment.cpp -o "$tmp/colour_test" &
@@ -35,6 +38,9 @@ run "$tmp/colour_test" & e=$!
 run "$tmp/spacing_test" & f=$!
 run "$tmp/host_test" & g=$!
 run "$tmp/oracle_mix" "$tmp/csp" & h=$!
-for job in $a $b $c $d $e $f $g $h; do wait "$job" || status=1; done
-cat "$tmp"/{oracle,oracle_tips,oracle_mix,oracle_paint,colour_test,spacing_test,host_test,hook_host}.txt
+run "$tmp/oracle_smear" "$tmp/csp" & i=$!
+run "$tmp/oracle_blur" "$tmp/csp" & j=$!
+run "$tmp/oracle_liquify" "$tmp/csp" & k=$!
+for job in $a $b $c $d $e $f $g $h $i $j $k; do wait "$job" || status=1; done
+cat "$tmp"/{oracle,oracle_tips,oracle_mix,oracle_smear,oracle_blur,oracle_liquify,oracle_paint,colour_test,spacing_test,host_test,hook_host}.txt
 exit $status

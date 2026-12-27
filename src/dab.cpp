@@ -9,6 +9,7 @@
 #include "csp_layout.h"
 #include "cursor.h"
 #include "pool.h"
+#include "tip_tiles.h"
 
 namespace turbo {
 
@@ -82,6 +83,8 @@ struct Plotter {
         return csp::Cursor::usable(iterator(offset));
     }
     bool carriesColour() const { return iterator(kColours) || at<int>(raw, 0x268) || at<int>(raw, 0x270) || at<int>(raw, 0x274); }
+    bool tiledTip() const { return !at<int>(raw, 0x90) && csp::Cursor::usable(iterator(kTipPixels)); }
+    bool dressed() const { return at<int>(raw, 0x1e8) || at<void*>(raw, 0x158); }  // paper texture or a selection
     long pixelsPerShare() const { return carriesColour() ? kColourShare : kPlainShare; }
     bool worthSharing(double pixels) const { return pixels >= 2 * pixelsPerShare(); }
 
@@ -223,9 +226,11 @@ struct Work {
     const Plotter plotter;
     std::vector<Share> shares;
     std::vector<std::optional<PrivatePlotter>> own;  // kept until all are done, then their totals are added up
+    std::optional<TipTiles> tip;
 
     void operator()(int i) {
         PrivatePlotter& mine = own[size_t(i)].emplace(plotter);
+        const TipTiles::Use use(tip ? &*tip : nullptr);
         for (const Span* s = shares[size_t(i)].first; s != shares[size_t(i)].end; ++s) mine.paint(*s);
     }
 };
@@ -281,7 +286,11 @@ void share(const Plotter& plotter, Whole whole) {
     const long perShare = std::max(plotter.pixelsPerShare(), recorder.pixels / kMaxShares);
     if (recorder.pixels < 2 * perShare || tile.right < 16 || tile.bottom < 16 || !withinTiles(recorder.spans, tile)) return paintInTurn(plotter.raw, recorder.spans);
     const std::vector<TileRun> runs = byTile(recorder.spans, tile);
-    Work work{plotter, split(runs, perShare), {}};
+    Work work{plotter, split(runs, perShare), {}, {}};
+    if (plotter.tiledTip()) {
+        work.tip.emplace(plotter.iterator(kTipPixels));
+        if (!work.tip->usable()) work.tip.reset();
+    }
     createTiles(plotter, runs);
 #if TURBO_DEV
     std::optional<Check> check;
@@ -299,7 +308,7 @@ template <class Whole>
 void roundDab(void* raw, Whole whole) {
     const Plotter plotter{raw};
     const double side = 2 * plotter.radius();
-    if (side <= kSmallestRound || !plotter.carriesColour() || !plotter.worthSharing(side * side)) return whole();
+    if (side <= kSmallestRound || !(plotter.carriesColour() || plotter.dressed()) || !plotter.worthSharing(side * side)) return whole();
     share(plotter, whole);
 }
 

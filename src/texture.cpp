@@ -1,8 +1,11 @@
 #include "texture.h"
 
 #include <algorithm>
+#include <new>
+#include <utility>
 
 #include "csp_layout.h"
+#include "tip_tiles.h"
 
 namespace turbo {
 namespace {
@@ -47,6 +50,15 @@ struct Tiled {
         if (!tile.rect.contains(x, y)) tile = csp::seek(iterator, x, y);
         if (!tile.pixels || !tile.rect.contains(x, y)) return 0;
         return tile.pixels[long(y - tile.rect.top) * tile.pitch + long(x - tile.rect.left) * tile.step];
+    }
+};
+
+struct Held {
+    const TipTiles* tiles;
+    csp::Tile tile{};
+    uint32_t operator()(int x, int y) {
+        if (!tile.rect.contains(x, y)) tile = tiles->at(x, y).alpha;
+        return tile.pixels ? tile.pixels[long(y - tile.rect.top) * tile.pitch + long(x - tile.rect.left) * tile.step] : 0;
     }
 };
 
@@ -169,6 +181,15 @@ void combineRow(const Mode& k, const int* table, const uint8_t* sample, const ui
         out[i] = uint32_t(std::max(0, std::min(kOne, combine<Kind>(k, table[sample[i]], int(m[i])))));
 }
 
+template <int Kind>
+int combineOne(const Mode& k, int t, int m) { return std::max(0, std::min(kOne, combine<Kind>(k, t, m))); }
+using CombineOne = int (*)(const Mode&, int, int);
+constexpr CombineOne kCombineOne[] = {combineOne<0>, combineOne<1>, combineOne<2>, combineOne<3>, combineOne<4>, combineOne<5>,
+                                      combineOne<6>, combineOne<7>, combineOne<8>, combineOne<9>, combineOne<10>};
+constexpr int kNoMode = 10;
+int modeOf(const Texture& t) { return t.mode() >= 0 && t.mode() < kNoMode ? t.mode() : kNoMode; }
+Mode settingsOf(const Texture& t) { return {t.density(), t.cap(), t.pivot(), t.pivoted()}; }
+
 using CombineRow = void (*)(const Mode&, const int*, const uint8_t*, const uint32_t*, uint32_t*, int);
 constexpr CombineRow kCombine[] = {combineRow<0>, combineRow<1>, combineRow<2>, combineRow<3>, combineRow<4>, combineRow<5>,
                                    combineRow<6>, combineRow<7>, combineRow<8>, combineRow<9>, combineRow<10>};
@@ -191,6 +212,33 @@ struct Table {
 };
 thread_local Table t_table;
 
+// A stretch of texture that was fetched when its first pixel was asked for.
+struct Stretch {
+    static constexpr int kLength = 64;
+    const TipTiles* tiles = nullptr;
+    void* texture = nullptr;
+    int x = 0, y = 0, length = 0;
+    Mode mode;
+    CombineOne combine;
+    Table table;
+    uint8_t samples[kLength];
+
+    bool has(void* t, int px, int py) const { return t == texture && py == y && px >= x && px < x + length; }
+    void use(void* t) {
+        const Texture settings{t};
+        texture = t, mode = settingsOf(settings), combine = kCombineOne[modeOf(settings)], table.get(settings);
+        length = 0;
+    }
+    void fetch(void* t, int px, int py) {
+        if (t != texture) use(t), tiles = nullptr;
+        const Texture settings{t};
+        x = px & -kLength, y = py, length = kLength;
+        if (tiles) sampleRow(settings, Held{tiles}, x, y, kLength, samples);
+        else textureSamples(t, x, y, kLength, samples);
+    }
+};
+thread_local Stretch* t_ahead = nullptr;  // one for the brush and one for its second brush
+
 }  // namespace
 
 bool textureIsTiled(void* texture) { return Texture{texture}.tiled(); }
@@ -204,7 +252,7 @@ void textureSamples(void* texture, int x, int y, int count, uint8_t* samples) {
 void textureApply(void* texture, const uint8_t* samples, int count, const uint32_t* m, uint32_t* out) {
     const Texture t{texture};
     const int* table = t_table.get(t);
-    kCombine[t.mode() >= 0 && t.mode() <= 9 ? t.mode() : 10]({t.density(), t.cap(), t.pivot(), t.pivoted()}, table, samples, m, out, count);
+    kCombine[modeOf(t)](settingsOf(t), table, samples, m, out, count);
 }
 
 void textureRow(void* texture, int x, int y, int count, const uint32_t* m, uint32_t* out) {
@@ -217,7 +265,24 @@ void textureRow(void* texture, int x, int y, int count, const uint32_t* m, uint3
     }
 }
 
+static_assert(sizeof(Stretch) * 2 <= sizeof(TextureAhead));
+TextureAhead::TextureAhead(Part first, Part second) {
+    auto* const stretches = new (room_) Stretch[2];
+    for (const auto& [part, stretch] : {std::pair{first, stretches}, std::pair{second, stretches + 1}}) {
+        if (!part.texture || !part.tiles || !part.tiles->usable()) continue;
+        const Texture t{part.texture};
+        if (part.tiles->covers(t.width(), t.height())) stretch->tiles = part.tiles, stretch->use(part.texture);
+    }
+    t_ahead = stretches;
+}
+TextureAhead::~TextureAhead() { t_ahead = nullptr; }
+
 int texturePixel(void* texture, int m, int x, int y) {
+    if (Stretch* s = t_ahead) {
+        if (s->texture != texture && (s->texture || s[1].texture == texture)) ++s;
+        if (!s->has(texture, x, y)) s->fetch(texture, x, y);
+        return s->combine(s->mode, s->table.value[s->samples[x - s->x]], m);
+    }
     const uint32_t in = uint32_t(m);
     uint32_t out;
     textureRow(texture, x, y, 1, &in, &out);

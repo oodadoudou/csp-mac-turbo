@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../src/mix.h"
+#include "curves.h"
 #include "image.h"
 #include "texture_settings.h"
 
@@ -86,6 +87,11 @@ struct Rig {
         if (rng() % 4 == 0) at<void*>(self, 0x148) = nullptr;
         if (rng() % 4 == 0) at<void*>(self, 0xf0) = nullptr;
         at<void*>(self, 0x158) = rng() % 2 ? bitmap : nullptr;
+        at<int>(self, inPlotter(0x1f0)) = rng() % 2, at<int>(self, inPlotter(0x1f4)) = int(rng() % 5);
+        at<int>(totals, 0x40) = rng() % 2, at<int>(totals, 0x44) = rng() % 2 ? at<int>(self, inPlotter(0x1f4)) : int(rng() % 5);
+        if (rng() % 3 == 0)  // the brush's own colour, here and there
+            for (size_t i = 0; i < alpha.size(); ++i)
+                if (rng() % 2) for (int k = 0; k < 3; ++k) colour[4 * i + size_t(k)] = uint16_t(at<int>(self, 0x254 - 4 * k));
         randomTexture(texture, paper.data(), kTexture, kTexture, int(rng() % 10), rng);
         at<int>(tip, 0x20) = rng() % 2;
         for (int o : {0x8, 0x10, 0x18, 0x20}) at<uint64_t>(totals, o) = rng();
@@ -149,7 +155,7 @@ static bool verify(const Case& c, RowFn original, std::mt19937& rng) {
 }
 
 // One 1000 px dab with paper texture, row by row in 256 px tiles like CSP does.
-static double dabMs(const Case& c, RowFn f, bool textured, std::mt19937& rng) {
+static double dabMs(const Case& c, RowFn f, bool textured, bool perceptual, std::mt19937& rng) {
     constexpr int D = 1000, tile = 256;
     Rig r(D, 600, 600, rng);
     r.brush(c, rng);
@@ -158,6 +164,7 @@ static double dabMs(const Case& c, RowFn f, bool textured, std::mt19937& rng) {
     for (int o : {0x148, 0x158}) at<void*>(r.self, o) = nullptr;
     at<int>(r.self, 0x1d4) = 1, at<int>(r.self, 0x1e8) = textured, at<int>(r.self, 0x258) = 0x4000, at<int>(r.self, 0x1e4) = 0x4000;
     at<int>(r.texture, 0x48) = 1;
+    at<int>(r.self, inPlotter(0x1f0)) = at<int>(r.totals, 0x40) = perceptual, at<int>(r.totals, 0x44) = at<int>(r.self, inPlotter(0x1f4)) = 2;
     std::vector<double> t;
     for (int run = 0; run < 7; ++run) {
         const double t0 = nowMs();
@@ -179,15 +186,19 @@ int main(int argc, char** argv) {
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
     char* image = loadImage(argv[1]);
     std::mt19937 rng(20261227);
+    Curves curves(rng);
+    csp::g_image = image;
+    *csp::function<void**>(address::mixCurves) = curves.raw;
     bool ok = true;
     const auto original = [&](const Case& c) { return reinterpret_cast<RowFn>(image + (c.original - kBase)); };
     for (const Case& c : kCases) ok &= verify(c, original(c), rng);
-    printf("\n%-20s %-10s %8s %8s %8s\n", "1000 px dab", "texture", "CSP ms", "ours ms", "speedup");
+    printf("\n%-20s %-10s %-10s %8s %8s %8s\n", "1000 px dab", "texture", "mixing", "CSP ms", "ours ms", "speedup");
     for (const Case& c : kCases)
-        for (const bool textured : {false, true}) {
-            if (textured && c.kind == kSolid) continue;
-            const double a = dabMs(c, original(c), textured, rng), b = dabMs(c, c.ours, textured, rng);
-            printf("%-20s %-10s %8.2f %8.2f %7.1fx\n", c.name, textured ? "yes" : "no", a, b, a / b);
-        }
+        for (const bool perceptual : {false, true})
+            for (const bool textured : {false, true}) {
+                if (textured && c.kind == kSolid) continue;
+                const double a = dabMs(c, original(c), textured, perceptual, rng), b = dabMs(c, c.ours, textured, perceptual, rng);
+                printf("%-20s %-10s %-10s %8.2f %8.2f %7.1fx\n", c.name, textured ? "yes" : "no", perceptual ? "perceptual" : "plain", a, b, a / b);
+            }
     return ok ? 0 : 1;
 }
