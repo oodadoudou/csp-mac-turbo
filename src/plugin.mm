@@ -12,6 +12,7 @@
 #include "kernels.h"
 #include "liquify.h"
 #include "log.h"
+#include "mix.h"
 #include "paint.h"
 #include "picker.h"
 #include "preview.h"
@@ -48,6 +49,8 @@ std::vector<Replacement> replacements() {
         with("dabSoftRound", dabSoftRound),                   with("dabHardRound", dabHardRound),
         with("dabFlatRound", dabFlatRound),                   with("dabTip", dabTip),
         with("dabUprightTip", dabUprightTip),                 with("placeDab", placeDab, kSpacing),
+        with("mixTip", mixTip),                               with("mixRound", mixRound),
+        with("mixSolid", mixSolid),
     };
 #if TURBO_DEV
     dev::wrap(list);
@@ -86,6 +89,9 @@ void linkOriginals() {
     link(g_cspDab.tip, "dabTip");
     link(g_cspDab.uprightTip, "dabUprightTip");
     link(g_cspPlaceDab, "placeDab");
+    link(g_cspMix.tip, "mixTip");
+    link(g_cspMix.round, "mixRound");
+    link(g_cspMix.solid, "mixSolid");
     g_cspTips = {cspVersion<void(void*, int, int, int)>("tipImageSmoothFull"), cspVersion<void(void*, int, int, int)>("tipImageNearestFull")};
 }
 
