@@ -42,19 +42,26 @@ public:
         if (!used_) return;
         memcpy(raw_, original, kEdgeSize);
         memset(raw_ + kHistory, 0, kHistoryEnd - kHistory);
-        at<int>(raw_, 0x15c) = -1;  // last row asked for
+        if constexpr (!layout::edgeColumns) at<int>(raw_, 0x15c) = -1;  // last row asked for
         at<void*>(raw_, kEdgeMask) = mask_.get();
     }
     ~EdgeCopy() {
         if (!used_) return;
-        for (const int vector : {0x90, 0xa8, 0xc0, 0xd8, 0xf8, 0x110, 0x128, 0x140}) ::operator delete(at<void*>(raw_, vector));
+        if constexpr (layout::edgeColumns) {
+            for (const int queue : {0x88, 0xb8}) {  // each a list of blocks
+                for (void** block = at<void**>(raw_, queue + 0x8); block != at<void**>(raw_, queue + 0x10); ++block) ::operator delete(*block);
+                ::operator delete(at<void*>(raw_, queue));
+            }
+        } else {
+            for (const int vector : {0x90, 0xa8, 0xc0, 0xd8, 0xf8, 0x110, 0x128, 0x140}) ::operator delete(at<void*>(raw_, vector));
+        }
     }
     EdgeCopy(const EdgeCopy&) = delete;
     EdgeCopy& operator=(const EdgeCopy&) = delete;
     void* get() { return raw_; }
 
 private:
-    static constexpr int kHistory = 0x88, kHistoryEnd = 0x158;
+    static constexpr int kHistory = 0x88, kHistoryEnd = layout::edgeColumns ? kEdgeSize : 0x158;
     bool used_;
     Cursor mask_;
     alignas(16) char raw_[kEdgeSize];

@@ -8,8 +8,12 @@
 namespace turbo::csp {
 
 // Since 5.1 the compositor and the brush plotter hold one more number each; what comes after it lies 4 bytes further.
+// 4.1 plotters lack three pointers. Positions in the code are those of 5.0.4.
 constexpr int inCompositor(int offset) { return layout::compositorInsert && offset >= layout::compositorInsert ? offset + 4 : offset; }
-constexpr int inPlotter(int offset) { return layout::plotterInsert && offset >= layout::plotterInsert && offset < 0x238 ? offset + 4 : offset; }
+constexpr int inPlotter(int offset) {
+    if (offset >= 0x178) offset -= layout::plotterCut;
+    return layout::plotterInsert && offset >= layout::plotterInsert && offset < 0x238 ? offset + 4 : offset;
+}
 
 template <class T>
 inline T& at(void* base, long offset) {

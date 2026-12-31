@@ -4,7 +4,7 @@
 <p align="center"><strong>让 Apple 芯片 Mac 上的 CLIP STUDIO PAINT，大笔刷、涂抹和液化都能跟手。</strong></p>
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%2013%2B%20%7C%20Apple%20Silicon-lightgrey?style=flat-square">
-  <img alt="CLIP STUDIO PAINT 5.2.1, 5.0.4, 4.2.7" src="https://img.shields.io/badge/CLIP%20STUDIO%20PAINT-5.2.1%20%7C%205.0.4%20%7C%204.2.7-lightgrey?style=flat-square">
+  <img alt="CLIP STUDIO PAINT 5.2.1, 5.0.4, 4.2.7, 4.1.4" src="https://img.shields.io/badge/CLIP%20STUDIO%20PAINT-5.2.1%20%7C%205.0.4%20%7C%204.2.7%20%7C%204.1.4-lightgrey?style=flat-square">
 </p>
 <p align="center"><a href="README.md">English</a> | 简体中文</p>
 
@@ -15,7 +15,7 @@
 </p>
 
 > [!IMPORTANT]
-> 非官方插件，CELSYS 不提供支持。只在 M2 Pro 和 CLIP STUDIO PAINT 5.2.1、5.0.4、4.2.7 上测过。装好的插件含有你自己那份 CSP 里的代码，想分享请发安装包，不要发装好的插件。
+> 非官方插件，CELSYS 不提供支持。只在 M2 Pro 和 CLIP STUDIO PAINT 5.2.1、5.0.4、4.2.7、4.1.4 上测过。装好的插件含有你自己那份 CSP 里的代码，想分享请发安装包，不要发装好的插件。
 
 ---
 
@@ -53,7 +53,7 @@
 
 - **画面不变**：不开慢笔加速时，结果与 CSP 原版逐字节一致。
 - **不改 CSP 的文件**：只在 CSP 的插件文件夹里加一个插件，移除后一切复原。
-- **只认对的版本**：支持 CSP 5.2.1、5.0.4 和 4.2.7，遇到其他版本不会启用，也不做任何改动。4.2.7 的色相滑块不加速。
+- **只认对的版本**：支持 CSP 5.2.1、5.0.4、4.2.7 和 4.1.4，遇到其他版本不会启用，也不做任何改动。4.2.7 和 4.1.4 的色相滑块不加速。
 
 ### 安装
 

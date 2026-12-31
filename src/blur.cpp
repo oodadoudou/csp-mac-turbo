@@ -9,6 +9,7 @@ namespace turbo {
 
 BlurAcrossFn g_cspBlurAcross = nullptr;
 BlurDownFn g_cspBlurDown = nullptr;
+BlurPlainFn g_cspBlurPlainAcross = nullptr, g_cspBlurPlainDown = nullptr;
 
 namespace {
 
@@ -16,7 +17,7 @@ using namespace rows;
 
 constexpr int kStrip = 64;  // columns that go down together
 constexpr int kPixelsPerBand = 20000;
-constexpr uint64_t kFull = 255 * 65535;  // a pixel that counts completely
+constexpr uint64_t kFull = (layout::copyCut ? 1 : 255) * 65535;  // a pixel that counts completely
 constexpr uint16_t kNoColour = 0xffff;   // CSP's colour where there is nothing
 
 // A plain picture in memory, as opposed to a tiled surface.
@@ -33,17 +34,19 @@ struct Picture {
 struct Job {
     void* raw;
     Picture original() const { return {at<void*>(raw, 0x8)}; }
-    Picture mask() const { return {at<void*>(raw, 0x48)}; }
-    Picture weights() const { return {at<void*>(raw, 0x58)}; }
-    csp::Rect area() const { return at<csp::Rect>(raw, 0x74); }
-    csp::Rect inside() const { return at<csp::Rect>(raw, 0x84); }  // what the last dab covered
-    bool perceptual() const { return at<int>(raw, 0xa4) == 1; }
-    int linearity() const { return at<int>(raw, 0xa8); }
+    // How much each pixel counts. 4.1 has neither: there every pixel counts once.
+    Picture mask() const { return {layout::copyCut ? nullptr : at<void*>(raw, 0x48)}; }
+    Picture weights() const { return {layout::copyCut ? nullptr : at<void*>(raw, 0x58)}; }
+    csp::Rect area() const { return at<csp::Rect>(raw, 0x74 - layout::copyCut); }
+    csp::Rect inside() const { return at<csp::Rect>(raw, 0x84 - layout::copyCut); }  // what the last dab covered
+    bool perceptual() const { return at<int>(raw, 0xa4 - layout::copyCut) == 1; }
+    int linearity() const { return at<int>(raw, 0xa8 - layout::copyCut); }
 
     bool replaceable(Picture from, Picture to, bool converts) const {
         const csp::Rect r = area();
         for (const Picture p : {from, to, original()}) if (!p.has(8) || !p.contains(r)) return false;
-        return from.pitch() == to.pitch() && original().pitch() == to.pitch() && mask().has(1) && mask().contains(r) && weights().has(2) && weights().contains(r) && (!converts || curveTables());
+        if (from.pitch() != to.pitch() || original().pitch() != to.pitch() || (converts && !curveTables())) return false;
+        return layout::copyCut || (mask().has(1) && mask().contains(r) && weights().has(2) && weights().contains(r));
     }
 };
 
@@ -128,7 +131,7 @@ struct Across {
                 putFours(source + 4 * x, n, p);
             }
         }
-        slide(source, mask.pixel<uint8_t>(0, y), to.pixel<uint16_t>(0, y), weights.pixel<uint16_t>(0, y));
+        slide(source, mask.raw ? mask.pixel<uint8_t>(0, y) : nullptr, to.pixel<uint16_t>(0, y), weights.raw ? weights.pixel<uint16_t>(0, y) : nullptr);
     }
 
     void slide(const uint16_t* source, const uint8_t* strength, uint16_t* out, uint16_t* outWeight) const {
@@ -137,15 +140,16 @@ struct Across {
         const uint64_t over = (1ull << 40) / size + 1;  // exact for everything that `size` bytes add up to
         uint64_t alpha = 0, colour[3] = {};
         uint32_t weight = 0;
+        const auto counts = [&](int x) { return uint64_t(layout::copyCut ? 1 : strength[x]); };
         const auto add = [&](int x) {
             const uint16_t* p = source + 4 * long(x);
-            const uint64_t w = strength[x], part = w * p[3];
+            const uint64_t w = counts(x), part = w * p[3];
             weight += uint32_t(w), alpha += part;
             for (int k = 0; k < 3; ++k) colour[k] += part * p[k];
         };
         const auto remove = [&](int x) {
             const uint16_t* p = source + 4 * long(x);
-            const uint64_t w = strength[x], part = w * p[3];
+            const uint64_t w = counts(x), part = w * p[3];
             weight -= uint32_t(w), alpha -= part;
             for (int k = 0; k < 3; ++k) colour[k] -= part * p[k];
         };
@@ -163,7 +167,7 @@ struct Across {
             }
             const Pixels p = average(sums, full);
             putFours(out + 4 * long(x), n, {{p.colour[0], p.colour[1], p.colour[2], p.alpha}});
-            memcpy(outWeight + x, means, size_t(n) * 2);
+            if (outWeight) memcpy(outWeight + x, means, size_t(n) * 2);
         }
     }
 };
@@ -214,7 +218,7 @@ struct Down {
         Sums sums[kStrip / kStep] = {};
         const auto width = [&](int g) { return std::min(kStep, end - first - g * kStep); };
         const auto pixels = [&](int g, int y) { return fours(from.pixel<uint16_t>(first + g * kStep, area.top + y), width(g)); };
-        const auto weight = [&](int g, int y) { return ones(weights.pixel<uint16_t>(first + g * kStep, area.top + y), width(g)); };
+        const auto weight = [&](int g, int y) { return layout::copyCut ? vdupq_n_u16(1) : ones(weights.pixel<uint16_t>(first + g * kStep, area.top + y), width(g)); };
         for (int y = 0; y < std::min(radius, height); ++y)
             for (int g = 0; g < groups; ++g) count<true>(sums[g], pixels(g, y), weight(g, y));
         for (int y = 0; y < height; ++y)
@@ -306,31 +310,63 @@ struct Down {
     }
 };
 
+bool empty(const csp::Rect& r) { return r.right <= r.left || r.bottom <= r.top; }
+
+void across(const Job& job, int radius, Picture from, Picture to, bool converts) {
+    const csp::Rect area = job.area();
+    const Across pass{area, from, to, job.mask(), job.weights(), radius, converts ? ColourCurve::to(curveTables(), job.linearity()) : ColourCurve()};
+    forEachBand(area.bottom - area.top, area.right - area.left, kPixelsPerBand, [&](int first, int end) {
+        for (int y = first; y < end; ++y) pass.row(area.top + y);
+    });
+}
+
+void down(const Job& job, int radius, Picture from, Picture to, uint32_t keep, bool outside, bool masked, bool converts) {
+    const csp::Rect area = job.area();
+    void* const tables = converts ? curveTables() : nullptr;
+    const Down pass{area, job.inside(), from, to, job.original(), job.mask(), job.weights(), radius, keep, outside, masked,
+                    tables ? ColourCurve::to(tables, job.linearity()) : ColourCurve(), tables ? ColourCurve::back(tables, job.linearity()) : ColourCurve()};
+    const int width = area.right - area.left;
+    forEachBand((width + kStrip - 1) / kStrip, kStrip * (area.bottom - area.top), kPixelsPerBand, [&](int first, int end) {
+        for (int s = first; s < end; ++s) pass.columns(area.left + s * kStrip, std::min(area.left + (s + 1) * kStrip, area.right));
+    });
+}
+
+// The pictures and settings of a 4.1 job.
+struct PlainJob : Job {
+    Picture result() const { return {at<void*>(raw, 0x18)}; }
+    Picture half() const { return {at<void*>(raw, 0x28)}; }
+    int radius() const { return at<int>(raw, 0x3c); }
+    uint32_t keep() const { return at<uint32_t>(raw, 0x40); }
+    bool fits() const { return !empty(area()) && radius() >= 0 && radius() < 0x8000 && keep() <= kOne; }
+};
+
 }  // namespace
 
 void blurAcross(void* raw, unsigned radius, void* const* from, void* const* to, int perceptual) {
     const Job job{raw};
-    const csp::Rect area = job.area();
     const bool converts = perceptual && job.perceptual();
-    if (area.right <= area.left || area.bottom <= area.top || !job.replaceable({*from}, {*to}, converts)) return g_cspBlurAcross(raw, radius, from, to, perceptual);
-    const Across across{area, {*from}, {*to}, job.mask(), job.weights(), int(uint16_t(radius)), converts ? ColourCurve::to(curveTables(), job.linearity()) : ColourCurve()};
-    forEachBand(area.bottom - area.top, area.right - area.left, kPixelsPerBand, [&](int first, int end) {
-        for (int y = first; y < end; ++y) across.row(area.top + y);
-    });
+    if (empty(job.area()) || !job.replaceable({*from}, {*to}, converts)) return g_cspBlurAcross(raw, radius, from, to, perceptual);
+    across(job, int(uint16_t(radius)), {*from}, {*to}, converts);
 }
 
 void blurDown(void* raw, unsigned radius, void* const* from, void* const* to, unsigned keep, int outside, int masked, int perceptual) {
     const Job job{raw};
-    const csp::Rect area = job.area();
     const bool converts = perceptual && job.perceptual();
-    if (area.right <= area.left || area.bottom <= area.top || !job.replaceable({*from}, {*to}, converts)) return g_cspBlurDown(raw, radius, from, to, keep, outside, masked, perceptual);
-    void* const tables = converts ? curveTables() : nullptr;
-    const Down down{area, job.inside(), {*from}, {*to}, job.original(), job.mask(), job.weights(), int(uint16_t(radius)), keep, outside != 0, masked != 0,
-                    tables ? ColourCurve::to(tables, job.linearity()) : ColourCurve(), tables ? ColourCurve::back(tables, job.linearity()) : ColourCurve()};
-    const int width = area.right - area.left;
-    forEachBand((width + kStrip - 1) / kStrip, kStrip * (area.bottom - area.top), kPixelsPerBand, [&](int first, int end) {
-        for (int s = first; s < end; ++s) down.columns(area.left + s * kStrip, std::min(area.left + (s + 1) * kStrip, area.right));
-    });
+    if (empty(job.area()) || !job.replaceable({*from}, {*to}, converts)) return g_cspBlurDown(raw, radius, from, to, keep, outside, masked, perceptual);
+    down(job, int(uint16_t(radius)), {*from}, {*to}, keep, outside != 0, masked != 0, converts);
+}
+
+void blurPlainAcross(void* raw) {
+    const PlainJob job{raw};
+    if (!job.fits() || !job.replaceable(job.original(), job.half(), job.perceptual())) return g_cspBlurPlainAcross(raw);
+    across(job, job.radius(), job.original(), job.half(), job.perceptual());
+}
+
+void blurPlainDown(void* raw) {
+    const PlainJob job{raw};
+    if (!job.fits() || !job.replaceable(job.half(), job.result(), job.perceptual())) return g_cspBlurPlainDown(raw);
+    const bool outside = csp::function<int (*)(void*)>(address::blurPlainOutside)(raw) != 0;
+    down(job, job.radius(), job.half(), job.result(), job.keep(), outside, false, job.perceptual());
 }
 
 }  // namespace turbo

@@ -54,9 +54,9 @@ struct Rig {
         at<void*>(self, 0x148) = mask;
         at<void*>(self, 0x150) = layer;
         at<int>(self, 0x90) = 1;
-        at<void*>(self, 0x238) = image.data();
-        at<int>(self, 0x240) = iw;
-        at<int>(self, 0x244) = 1;
+        at<void*>(self, inPlotter(0x238)) = image.data();
+        at<int>(self, inPlotter(0x240)) = iw;
+        at<int>(self, inPlotter(0x244)) = 1;
         at<int>(self, inPlotter(0x200)) = (iw << 15) - 1;
         at<int>(self, inPlotter(0x204)) = (ih << 15) - 1;
         at<void*>(tip, 0x8) = table.data();
@@ -76,14 +76,14 @@ struct Rig {
     }
     void brush(const Case& c, std::mt19937& rng) {
         const auto level = [&] { return int(rng() % 3 ? rng() % 0x8001 : 0x8000); };
-        at<int>(self, 0x1d0) = c.smooth;
-        for (int o : {0x1e4, 0x24c, 0x250, 0x254, 0x258}) at<int>(self, o) = level();
-        at<int>(self, 0x1d4) = rng() % 4 != 0;
-        at<int>(self, 0x1d8) = rng() % 2;
-        at<int>(self, 0x2a0) = rng() % 2;
+        at<int>(self, inPlotter(0x1d0)) = c.smooth;
+        for (int o : {0x1e4, 0x24c, 0x250, 0x254, 0x258}) at<int>(self, inPlotter(o)) = level();
+        at<int>(self, inPlotter(0x1d4)) = rng() % 4 != 0;
+        at<int>(self, inPlotter(0x1d8)) = rng() % 2;
+        at<int>(self, inPlotter(0x2a0)) = rng() % 2;
         at<int>(self, inPlotter(0x22c)) = rng() % 2;
         at<int>(self, inPlotter(0x230)) = rng() % 2;
-        at<int>(self, 0x1e8) = rng() % 2;
+        at<int>(self, inPlotter(0x1e8)) = rng() % 2;
         if (rng() % 4 == 0) at<void*>(self, 0x148) = nullptr;
         if (rng() % 4 == 0) at<void*>(self, 0xf0) = nullptr;
         at<void*>(self, 0x158) = rng() % 2 ? bitmap : nullptr;
@@ -91,7 +91,7 @@ struct Rig {
         at<int>(totals, 0x40) = rng() % 2, at<int>(totals, 0x44) = rng() % 2 ? at<int>(self, inPlotter(0x1f4)) : int(rng() % 5);
         if (rng() % 3 == 0)  // the brush's own colour, here and there
             for (size_t i = 0; i < alpha.size(); ++i)
-                if (rng() % 2) for (int k = 0; k < 3; ++k) colour[4 * i + size_t(k)] = uint16_t(at<int>(self, 0x254 - 4 * k));
+                if (rng() % 2) for (int k = 0; k < 3; ++k) colour[4 * i + size_t(k)] = uint16_t(at<int>(self, inPlotter(0x254) - 4 * k));
         randomTexture(texture, paper.data(), kTexture, kTexture, int(rng() % 10), rng);
         at<int>(tip, 0x20) = rng() % 2;
         for (int o : {0x8, 0x10, 0x18, 0x20}) at<uint64_t>(totals, o) = rng();
@@ -160,9 +160,9 @@ static double dabMs(const Case& c, RowFn f, bool textured, bool perceptual, std:
     Rig r(D, 600, 600, rng);
     r.brush(c, rng);
     r.shape(D, D / 2.0, D / 2.0, 0, 1);
-    for (int o : {0x1d8, 0x2a0}) at<int>(r.self, o) = 0;
-    for (int o : {0x148, 0x158}) at<void*>(r.self, o) = nullptr;
-    at<int>(r.self, 0x1d4) = 1, at<int>(r.self, 0x1e8) = textured, at<int>(r.self, 0x258) = 0x4000, at<int>(r.self, 0x1e4) = 0x4000;
+    for (int o : {0x1d8, 0x2a0}) at<int>(r.self, inPlotter(o)) = 0;
+    for (int o : {0x148, 0x158}) at<void*>(r.self, inPlotter(o)) = nullptr;
+    at<int>(r.self, inPlotter(0x1d4)) = 1, at<int>(r.self, inPlotter(0x1e8)) = textured, at<int>(r.self, inPlotter(0x258)) = 0x4000, at<int>(r.self, inPlotter(0x1e4)) = 0x4000;
     at<int>(r.texture, 0x48) = 1;
     at<int>(r.self, inPlotter(0x1f0)) = at<int>(r.totals, 0x40) = perceptual, at<int>(r.totals, 0x44) = at<int>(r.self, inPlotter(0x1f4)) = 2;
     std::vector<double> t;

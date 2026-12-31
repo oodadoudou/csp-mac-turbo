@@ -9,9 +9,9 @@ namespace turbo::rows {
 class RoundCoverage {
 public:
     // `placed`: CSP has already looked up the row of the tip.
-    RoundCoverage(void* self, int y, uint32_t strength, bool placed = false) : strength_(strength), flat_(!at<int>(self, 0x1d4)), tip_{at<void*>(self, 0x8)} {
+    RoundCoverage(void* self, int y, uint32_t strength, bool placed = false) : strength_(strength), flat_(!at<int>(self, csp::inPlotter(0x1d4))), tip_{at<void*>(self, 0x8)} {
         if (flat_) return;
-        turned_ = at<int>(self, 0x1d8) != 0;
+        turned_ = at<int>(self, csp::inPlotter(0x1d8)) != 0;
         fine_ = at<int>(tip_.raw, 0x20) ? at<const uint32_t*>(tip_.raw, 0x28) : nullptr;
         if (placed) return;
         const int row = tip_.along(y, 0x40);

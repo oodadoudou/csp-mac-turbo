@@ -24,9 +24,9 @@ struct Stroke {
 
     explicit Stroke(void* self)
         : dst(at<uint16_t*>(at<void*>(self, 0x148), 0x58)),
-          floor(at<uint32_t>(self, 0x2a0) ? at<const uint16_t*>(at<void*>(self, 0xf0), 0x58) : nullptr),
-          cap(at<uint32_t>(self, 0x1e0)),
-          replace(at<uint32_t>(self, 0x1dc) != 0) {}
+          floor(at<uint32_t>(self, csp::inPlotter(0x2a0)) ? at<const uint16_t*>(at<void*>(self, 0xf0), 0x58) : nullptr),
+          cap(at<uint32_t>(self, csp::inPlotter(0x1e0))),
+          replace(at<uint32_t>(self, csp::inPlotter(0x1dc)) != 0) {}
 
     // True when pixels i..i+7 cannot take any more paint.
     bool full(int i) const {
@@ -87,7 +87,7 @@ void imageTip(void* self, int left, int right) {
 template <class Row>
 void dressed(void* self, int left, int count, int y, const Row& row, bool spreads) {
     const Bitmap selected(self, y);
-    void* texture = at<int>(self, 0x1e8) ? at<void*>(self, 0x38) : nullptr;
+    void* texture = at<int>(self, csp::inPlotter(0x1e8)) ? at<void*>(self, 0x38) : nullptr;
     const Stroke whole(self);
     constexpr int kChunk = 64;
     uint32_t coverage[kChunk + kStep], textured[kChunk + kStep];

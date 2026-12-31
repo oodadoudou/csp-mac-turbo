@@ -58,11 +58,11 @@ struct ImageTip {
     bool clampU, clampV;
 
     explicit ImageTip(void* self)
-        : pixels(at<const uint8_t*>(self, 0x238)),
+        : pixels(at<const uint8_t*>(self, csp::inPlotter(0x238))),
           maxU(vdupq_n_s32(at<int>(self, csp::inPlotter(0x200)))),
           maxV(vdupq_n_s32(at<int>(self, csp::inPlotter(0x204)))),
-          strideU(vdupq_n_s32(at<int>(self, 0x244))),
-          strideV(vdupq_n_s32(at<int>(self, 0x240))),
+          strideU(vdupq_n_s32(at<int>(self, csp::inPlotter(0x244)))),
+          strideV(vdupq_n_s32(at<int>(self, csp::inPlotter(0x240)))),
           clampU(at<int>(self, csp::inPlotter(0x22c)) != 0),
           clampV(at<int>(self, csp::inPlotter(0x230)) != 0) {}
 };
@@ -117,7 +117,7 @@ struct NearestRow {
     Walk w;
 
     explicit NearestRow(void* s)
-        : self(s), tip(s), opacity(at<uint32_t>(s, 0x1e4)),
+        : self(s), tip(s), opacity(at<uint32_t>(s, csp::inPlotter(0x1e4))),
           w{at<uint32_t>(s, csp::inPlotter(0x208)), at<uint32_t>(s, csp::inPlotter(0x20c)), at<uint32_t>(s, csp::inPlotter(0x210)), at<uint32_t>(s, csp::inPlotter(0x214))} {}
     Wide operator()(int i) const {
         const uint32x4_t a = sample4(tip, w.us(i), w.vs(i)), b = sample4(tip, w.us(i + 4), w.vs(i + 4));
@@ -137,7 +137,7 @@ struct SmoothRow {
     Walk top, bottom;
 
     explicit SmoothRow(void* s)
-        : self(s), tip(s), opacity(at<uint32_t>(s, 0x1e4)), top(line(s, csp::inPlotter(0x208), csp::inPlotter(0x210))), bottom(line(s, csp::inPlotter(0x218), csp::inPlotter(0x220))) {}
+        : self(s), tip(s), opacity(at<uint32_t>(s, csp::inPlotter(0x1e4))), top(line(s, csp::inPlotter(0x208), csp::inPlotter(0x210))), bottom(line(s, csp::inPlotter(0x218), csp::inPlotter(0x220))) {}
     // Each pixel advances both sample lines by two half steps.
     static Walk line(void* s, long p, long d) {
         return {at<uint32_t>(s, p), at<uint32_t>(s, p + 4), at<uint32_t>(s, d) * 2, at<uint32_t>(s, d + 4) * 2};

@@ -58,7 +58,7 @@ template <int Index>
 uint64_t timedJob(void* self, uint64_t arg) {
     if (Index == 1) g_canvas = csp::at<void*>(csp::at<void*>(self, 0x28), 0x50);
     static const Job run = reinterpret_cast<Job>(original(g_timers[Index].name));
-    const csp::Rect r = csp::at<csp::Rect>(self, 0x2a4);
+    const csp::Rect r = csp::at<csp::Rect>(self, layout::plotterCut ? 0x294 : 0x2a4);
     const double t0 = nowMs();
     const uint64_t result = run(self, arg);
     const int i = g_timers[Index].count.fetch_add(1, std::memory_order_relaxed);

@@ -154,6 +154,7 @@ struct EdgeScene {
     }
     // What CSP does between compositing jobs. Our copies of its row caches must not leak either.
     void reset() {
+        if (layout::edgeColumns) return void(at<uint64_t>(raw, 0xb0) = at<uint64_t>(raw, 0xe0) = 0);
         for (const int base : {0x88, 0xf0}) {
             at<int>(raw, base) = 0;
             for (int k = 0; k < 4; ++k) at<void*>(raw, base + 0x10 + k * 0x18) = at<void*>(raw, base + 8 + k * 0x18);
@@ -161,6 +162,13 @@ struct EdgeScene {
         at<int>(raw, 0x158) = at<int>(raw, 0x15c) = at<int>(raw, 0x160) = 0;
     }
     ~EdgeScene() {
+        if (layout::edgeColumns) {
+            for (const int queue : {0x88, 0xb8}) {
+                for (void** block = at<void**>(raw, queue + 0x8); block != at<void**>(raw, queue + 0x10); ++block) ::operator delete(*block);
+                ::operator delete(at<void*>(raw, queue));
+            }
+            return;
+        }
         for (const int base : {0x88, 0xf0})
             for (int k = 0; k < 4; ++k) ::operator delete(at<void*>(raw, base + 8 + k * 0x18));
     }

@@ -15,6 +15,7 @@ using csp::at;
 
 using LineFn = void (*)(void* const* locals, int index);
 constexpr uint32_t kOne = 0x8000;
+constexpr bool kPlain = address::blurPlainDown;  // the simpler blur of 4.1
 
 struct Picture {
     alignas(16) char raw[0x50]{};
@@ -50,14 +51,18 @@ struct Rig {
         const bool solid = rng() % 3 == 0;
         for (auto& v : mask.bytes) v = uint8_t(solid || rng() % 3 == 0 ? 255 : rng() % 4 ? rng() : 0);
         for (auto& v : weights.bytes) v = 0xee;
-        at<void*>(job, 0x8) = original.raw, at<void*>(job, 0x48) = mask.raw, at<void*>(job, 0x58) = weights.raw;
-        at<csp::Rect>(job, 0x74) = s.area, at<csp::Rect>(job, 0x84) = s.inside;
-        at<int>(job, 0xa4) = s.perceptual, at<int>(job, 0xa8) = s.linearity;
+        at<void*>(job, 0x8) = original.raw;
+        if (kPlain) at<void*>(job, 0x18) = result.raw, at<void*>(job, 0x28) = half.raw, at<int>(job, 0x3c) = s.radius, at<uint32_t>(job, 0x40) = s.keep, at<int>(job, 0x7c) = !s.outside;
+        else at<void*>(job, 0x48) = mask.raw, at<void*>(job, 0x58) = weights.raw;
+        at<csp::Rect>(job, 0x74 - layout::copyCut) = s.area, at<csp::Rect>(job, 0x84 - layout::copyCut) = s.inside;
+        at<int>(job, 0xa4 - layout::copyCut) = s.perceptual, at<int>(job, 0xa8 - layout::copyCut) = s.linearity;
+        if (kPlain && !s.outside) at<int>(job, 0x6c) = at<int>(job, 0x70) = 1 << 20;  // a larger dab came before
     }
     Rig(const Rig&) = delete;
 
     // The two functions that CSP hands to its threads, with the variables they refer to.
     void csp(LineFn row, LineFn column) {
+        if (kPlain) return plain(row, column);
         void *from = original.pixel(0, s.area.top), *to = half.pixel(0, s.area.top), *strength = mask.pixel(0, s.area.top), *weight = weights.pixel(0, s.area.top);
         int pitch = original.pitch / 2, step = 4, weightPitch = weights.pitch / 2, weightStep = 1, maskPitch = mask.pitch, maskStep = 1;
         int left = s.area.left, top = s.area.top, right = s.area.right, bottom = s.area.bottom, perceptual = s.perceptual, linearity = s.linearity;
@@ -75,7 +80,30 @@ struct Rig {
         locals = down;
         for (int x = 0; x < right - left; ++x) column(&locals, x);
     }
+    // 4.1 hands over the values themselves.
+    void plain(LineFn row, LineFn column) {
+        const int pitch = original.pitch / 2, full = (2 * s.radius + 1) * 65535, height = s.area.bottom - s.area.top, width = s.area.right - s.area.left;
+        const struct {
+            void *from, *to;
+            int pitch, perceptual, first, end, linearity, radius, left, right, full;
+        } across{original.pixel(0, s.area.top), half.pixel(0, s.area.top), pitch, s.perceptual, 4 * s.area.left, 4 * s.area.right, s.linearity, s.radius, s.area.left, s.area.right, full};
+        void* locals = const_cast<void*>(static_cast<const void*>(&across));
+        for (int y = 0; y < height; ++y) row(&locals, y);
+        const struct {
+            void *from, *to;
+            int radius, top, bottom, pitch, left, full, perceptual, linearity;
+            uint32_t load;
+            csp::Rect inside;
+            uint32_t give, keep;
+            int outside;
+        } down{half.pixel(s.area.left, s.area.top), result.pixel(s.area.left, s.area.top), s.radius, s.area.top, s.area.bottom, pitch, s.area.left, full, s.perceptual, s.linearity, s.keep, s.inside, kOne - s.keep, s.keep,
+               csp::function<int (*)(void*)>(address::blurPlainOutside)(job)};
+        static_assert(offsetof(decltype(down), inside) == 0x34 && offsetof(decltype(down), outside) == 0x4c);
+        locals = const_cast<void*>(static_cast<const void*>(&down));
+        for (int x = 0; x < width; ++x) column(&locals, x);
+    }
     void ours() {
+        if (kPlain) return blurPlainAcross(job), blurPlainDown(job);
         void *a = original.raw, *b = half.raw, *c = result.raw;
         blurAcross(job, unsigned(s.radius), &a, &b, 1);
         blurDown(job, unsigned(s.radius), &b, &c, s.keep, s.outside, s.masked, 1);
@@ -118,13 +146,13 @@ static void bindStub(char* image, uint64_t function) {
 
 int main(int argc, char** argv) {
     if (argc < 2) return fprintf(stderr, "usage: oracle_blur <thin arm64 CSP binary>\n"), 2;
-    if (!address::blurDown) return printf("blur               not redirected in this version\n"), 0;
+    if (!address::blurDown && !kPlain) return printf("blur               not redirected in this version\n"), 0;
     char* image = loadImage(argv[1]);
     std::mt19937 rng(20261227);
     Curves curves(rng);
     csp::g_image = image;
     *csp::function<void**>(address::mixCurves) = curves.raw;
-    bindStub(image, address::blurColumn);
+    if (!kPlain) bindStub(image, address::blurColumn);
     const auto row = csp::function<LineFn>(address::blurRow), column = csp::function<LineFn>(address::blurColumn);
     constexpr int kRounds = 4000;
     for (int round = 0; round < kRounds; ++round) {

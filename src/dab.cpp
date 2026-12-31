@@ -22,7 +22,7 @@ std::atomic<int> g_dabsChecked{0}, g_dabsDiffering{0};
 namespace {
 
 using csp::at;
-constexpr int kPlotterSize = 0x2a8, kTextureSize = 0xa0, kFadeSize = 0x60, kTotalsSize = 0x48;
+constexpr int kPlotterSize = csp::inPlotter(0x2a8), kTextureSize = 0xa0, kFadeSize = 0x60, kTotalsSize = 0x48;
 constexpr int kMaxShares = 32;
 // Fewer pixels than this are not worth another thread. Mixing colours costs about 100 times as much per pixel.
 constexpr long kPlainShare = 16000, kColourShare = 600;
@@ -67,24 +67,24 @@ thread_local Recorder* t_recorder = nullptr;
 struct Plotter {
     void* raw;
     void*& iterator(int offset) const { return at<void*>(raw, offset); }
-    csp::Rect& clip() const { return at<csp::Rect>(raw, 0x190); }
-    double radius() const { return at<double>(raw, 0x1c0); }
+    csp::Rect& clip() const { return at<csp::Rect>(raw, csp::inPlotter(0x190)); }
+    double radius() const { return at<double>(raw, csp::inPlotter(0x1c0)); }
     void*& fade() const { return at<void*>(raw, 0x8); }
     void*& totals() const { return at<void*>(raw, 0x20); }
     void*& texture() const { return at<void*>(raw, 0x38); }
-    bool tiledTexture() const { return at<int>(raw, 0x1e8) && texture() && at<int>(texture(), 0x28); }
+    bool tiledTexture() const { return at<int>(raw, csp::inPlotter(0x1e8)) && texture() && at<int>(texture(), 0x28); }
     void*& textureTiles() const { return at<void*>(texture(), 0x18); }
     void* target() const { return csp::Cursor::usable(iterator(kMask)) ? iterator(kMask) : csp::Cursor::usable(iterator(kColours)) ? iterator(kColours) : nullptr; }
     // CSP leaves iterators it does not need for this dab in a half-made state; those must not be moved.
     bool moves(int offset) const {
         if (offset == kTipPixels) return false;  // read only, each thread finds its own way
-        if ((offset == kOldMask || offset == kOldColours) && !at<int>(raw, 0x2a0)) return false;
-        if (offset == kPickedUp && !at<int>(raw, 0x270)) return false;
+        if ((offset == kOldMask || offset == kOldColours) && !at<int>(raw, csp::inPlotter(0x2a0))) return false;
+        if (offset == kPickedUp && !at<int>(raw, csp::inPlotter(0x270))) return false;
         return csp::Cursor::usable(iterator(offset));
     }
-    bool carriesColour() const { return iterator(kColours) || at<int>(raw, 0x268) || at<int>(raw, 0x270) || at<int>(raw, 0x274); }
+    bool carriesColour() const { return iterator(kColours) || at<int>(raw, csp::inPlotter(0x268)) || at<int>(raw, csp::inPlotter(0x270)) || at<int>(raw, csp::inPlotter(0x274)); }
     bool tiledTip() const { return !at<int>(raw, 0x90) && csp::Cursor::usable(iterator(kTipPixels)); }
-    bool dressed() const { return at<int>(raw, 0x1e8) || at<void*>(raw, 0x158); }  // paper texture or a selection
+    bool dressed() const { return at<int>(raw, csp::inPlotter(0x1e8)) || at<void*>(raw, 0x158); }  // paper texture or a selection
     long pixelsPerShare() const { return carriesColour() ? kColourShare : kPlainShare; }
     bool worthSharing(double pixels) const { return pixels >= 2 * pixelsPerShare(); }
 
@@ -176,7 +176,7 @@ std::vector<TileRun> byTile(const std::vector<Span>& spans, const csp::Rect& til
 
 // CSP creates tiles when it first paints on them, starting from the paper colour. That part is not safe to share.
 void createTiles(const Plotter& p, const std::vector<TileRun>& runs) {
-    const bool mixes = p.moves(kColours) && p.iterator(kPaper) && at<int>(p.raw, 0x268) && !at<int>(p.raw, 0x270) && !at<int>(p.raw, 0x274);
+    const bool mixes = p.moves(kColours) && p.iterator(kPaper) && at<int>(p.raw, csp::inPlotter(0x268)) && !at<int>(p.raw, csp::inPlotter(0x270)) && !at<int>(p.raw, csp::inPlotter(0x274));
     for (const TileRun& run : runs) {
         const Span& s = run.spans.front();
         if (mixes) csp::function<void (*)(void*, int, int, int)>(address::dabMix)(p.raw, s.left, s.y, 1);

@@ -30,7 +30,7 @@ public:
     explicit FlatTip(void* self) : t_(self) {
         // Read for its coverage alone, a tip with colours gives CSP its first byte when smooth, and its alpha otherwise.
         if constexpr (Kind == TipKind::plain)
-            if (!at<int>(self, 0x1d0)) t_.pixels += tipKind(self) == TipKind::coloured ? 3 : tipKind(self) == TipKind::grey ? 1 : 0;
+            if (!at<int>(self, csp::inPlotter(0x1d0))) t_.pixels += tipKind(self) == TipKind::coloured ? 3 : tipKind(self) == TipKind::grey ? 1 : 0;
     }
     uint32x4_t operator()(int32x4_t u, int32x4_t v) const {
         uint32x4_t valid = vdupq_n_u32(~0u);
@@ -101,7 +101,7 @@ public:
     static constexpr TipKind kind = Kind;
     static constexpr bool smooth = Smooth;
 
-    explicit TipPixels(void* self) : self_(self), store_(self), opacity_(at<uint32_t>(self, 0x1e4)), top_(line(0x208, 0x210)), bottom_(line(0x218, 0x220)) {}
+    explicit TipPixels(void* self) : self_(self), store_(self), opacity_(at<uint32_t>(self, csp::inPlotter(0x1e4))), top_(line(0x208, 0x210)), bottom_(line(0x218, 0x220)) {}
 
     TipStep operator()(int i) const {
         const Half a = half(uint32_t(i)), b = half(uint32_t(i) + 4);
@@ -203,7 +203,7 @@ private:
 // Calls work(tip) with the reader that fits this brush.
 template <class Work>
 void withTip(void* self, Work work) {
-    const auto stored = [&]<TipKind Kind, class Store>() { at<int>(self, 0x1d0) ? work(TipPixels<Kind, Store, true>(self)) : work(TipPixels<Kind, Store, false>(self)); };
+    const auto stored = [&]<TipKind Kind, class Store>() { at<int>(self, csp::inPlotter(0x1d0)) ? work(TipPixels<Kind, Store, true>(self)) : work(TipPixels<Kind, Store, false>(self)); };
     const auto kinds = [&]<TipKind Kind>() { at<int>(self, 0x90) ? stored.template operator()<Kind, FlatTip<Kind>>() : stored.template operator()<Kind, TiledTip<Kind>>(); };
     switch (tipKind(self)) {
         case TipKind::plain: return kinds.template operator()<TipKind::plain>();
@@ -215,7 +215,7 @@ void withTip(void* self, Work work) {
 // The same for brushes that only need its coverage.
 template <class Work>
 void withCoverage(void* self, Work work) {
-    const auto stored = [&]<class Store>() { at<int>(self, 0x1d0) ? work(TipPixels<TipKind::plain, Store, true>(self)) : work(TipPixels<TipKind::plain, Store, false>(self)); };
+    const auto stored = [&]<class Store>() { at<int>(self, csp::inPlotter(0x1d0)) ? work(TipPixels<TipKind::plain, Store, true>(self)) : work(TipPixels<TipKind::plain, Store, false>(self)); };
     at<int>(self, 0x90) ? stored.template operator()<FlatTip<TipKind::plain>>() : stored.template operator()<TiledTip<TipKind::plain>>();
 }
 

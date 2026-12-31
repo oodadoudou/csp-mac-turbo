@@ -4,7 +4,7 @@
 <p align="center"><strong>Large brushes, smudging and liquify that keep up with the pen in CLIP STUDIO PAINT on Apple Silicon.</strong></p>
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%2013%2B%20%7C%20Apple%20Silicon-lightgrey?style=flat-square">
-  <img alt="CLIP STUDIO PAINT 5.2.1, 5.0.4, 4.2.7" src="https://img.shields.io/badge/CLIP%20STUDIO%20PAINT-5.2.1%20%7C%205.0.4%20%7C%204.2.7-lightgrey?style=flat-square">
+  <img alt="CLIP STUDIO PAINT 5.2.1, 5.0.4, 4.2.7, 4.1.4" src="https://img.shields.io/badge/CLIP%20STUDIO%20PAINT-5.2.1%20%7C%205.0.4%20%7C%204.2.7%20%7C%204.1.4-lightgrey?style=flat-square">
 </p>
 <p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
 
@@ -15,7 +15,7 @@
 </p>
 
 > [!IMPORTANT]
-> Unofficial and not supported by CELSYS. Only tested on an M2 Pro with CLIP STUDIO PAINT 5.2.1, 5.0.4 and 4.2.7. Once installed, the plug-in contains code from your own copy of CSP, so share the download, not the installed plug-in.
+> Unofficial and not supported by CELSYS. Only tested on an M2 Pro with CLIP STUDIO PAINT 5.2.1, 5.0.4, 4.2.7 and 4.1.4. Once installed, the plug-in contains code from your own copy of CSP, so share the download, not the installed plug-in.
 
 ---
 
@@ -53,7 +53,7 @@ Most brushes up to about 100 px are already fast in CSP, so they feel the same. 
 
 - **The same picture** — with Slow brush off, results match CSP's own byte for byte.
 - **CSP's files stay untouched** — it adds one plug-in to CSP's plug-in folder, and removing that plug-in restores everything.
-- **Careful with versions** — it works with CSP 5.2.1, 5.0.4 and 4.2.7. Any other build is left alone. 4.2.7 has no quick hue preview.
+- **Careful with versions** — it works with CSP 5.2.1, 5.0.4, 4.2.7 and 4.1.4. Any other build is left alone. 4.2.7 and 4.1.4 have no quick hue preview.
 
 ### Installation
 

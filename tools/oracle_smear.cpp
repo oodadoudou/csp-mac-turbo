@@ -114,8 +114,8 @@ struct Rig {
         at<void*>(self, 0x140) = picked.raw, at<void*>(self, 0x148) = mask.raw, at<void*>(self, 0x150) = layer.raw;
         at<int>(self, 0x90) = !l.tiled;
         at<int>(self, inPlotter(0x228)) = l.kind == 2 ? 0x20 : l.kind == 1 ? 0x10 : 1;
-        at<void*>(self, 0x238) = image.data();
-        at<int>(self, 0x240) = iw * bytes, at<int>(self, 0x244) = bytes;
+        at<void*>(self, inPlotter(0x238)) = image.data();
+        at<int>(self, inPlotter(0x240)) = iw * bytes, at<int>(self, inPlotter(0x244)) = bytes;
         at<int>(self, inPlotter(0x1f8)) = iw, at<int>(self, inPlotter(0x1fc)) = ih;
         at<int>(self, inPlotter(0x200)) = (iw << 15) - 1, at<int>(self, inPlotter(0x204)) = (ih << 15) - 1;
         tiles.put({0, 0, iw, ih});
@@ -123,7 +123,7 @@ struct Rig {
         at<int>(bitmap, 0x10) = 40, at<uint8_t*>(bitmap, 0x28) = bits.data();
         at<int>(self, 0x170) = -10;
         at<int>(picture, 0x8) = at<int>(picture, 0xc) = side, at<int>(picture, 0x14) = side * 8, at<int>(picture, 0x28) = 8, at<void*>(picture, 0x40) = copied.data();
-        at<void*>(copy, 0x18) = picture, at<int>(copy, 0x68) = side;
+        at<void*>(copy, 0x18) = picture, at<int>(copy, 0x68 - layout::copyCut) = side;
     }
     void place(int left, long x) {
         for (Surface* s : {&layer, &before, &mask, &maskBefore, &picked}) {
@@ -135,14 +135,14 @@ struct Rig {
     void brush(const Case& c, std::mt19937& rng) {
         const auto level = [&] { return int(rng() % 3 ? rng() % 0x8001 : rng() % 3 ? 0x8000 : 0); };
         const bool bytes = c.family == kColour || c.family == kSmear;
-        at<int>(self, 0x1d0) = c.smooth;
-        for (int o : {0x24c, 0x250, 0x254, 0x25c, 0x260, 0x264}) at<int>(self, o) = bytes ? rng() % 256 : rng() % 0x10000;
-        for (int o : {0x284, 0x288, 0x28c, 0x294, 0x298, 0x29c}) at<int>(self, o) = rng() % 0x10000;
-        for (int o : {0x1e0, 0x1e4, 0x258, 0x27c, 0x280, 0x290}) at<int>(self, o) = level();
-        if (c.family == kMix) for (int o : {0x24c, 0x250, 0x254}) at<int>(self, o) = level();
-        for (int o : {0x1d8, 0x1dc, 0x1e8, 0x268, 0x2a0}) at<int>(self, o) = rng() % 2;
-        at<int>(self, 0x1d4) = rng() % 4 != 0;
-        at<int>(self, 0x26c) = rng() % 4 == 0;
+        at<int>(self, inPlotter(0x1d0)) = c.smooth;
+        for (int o : {0x24c, 0x250, 0x254, 0x25c, 0x260, 0x264}) at<int>(self, inPlotter(o)) = bytes ? rng() % 256 : rng() % 0x10000;
+        for (int o : {0x284, 0x288, 0x28c, 0x294, 0x298, 0x29c}) at<int>(self, inPlotter(o)) = rng() % 0x10000;
+        for (int o : {0x1e0, 0x1e4, 0x258, 0x27c, 0x280, 0x290}) at<int>(self, inPlotter(o)) = level();
+        if (c.family == kMix) for (int o : {0x24c, 0x250, 0x254}) at<int>(self, inPlotter(o)) = level();
+        for (int o : {0x1d8, 0x1dc, 0x1e8, 0x268, 0x2a0}) at<int>(self, inPlotter(o)) = rng() % 2;
+        at<int>(self, inPlotter(0x1d4)) = rng() % 4 != 0;
+        at<int>(self, inPlotter(0x26c)) = rng() % 4 == 0;
         at<int>(self, inPlotter(0x22c)) = look.tiled || rng() % 2, at<int>(self, inPlotter(0x230)) = look.tiled || rng() % 2;
         if (!look.kind && rng() % 3 == 0) at<int>(self, inPlotter(0x228)) = 0;
         if (c.family == kBlur || c.family == kMix) {
@@ -152,19 +152,19 @@ struct Rig {
         if (rng() % 6 == 0) picked.vanish();
         at<void*>(self, 0x158) = rng() % 2 ? bitmap : nullptr;
         if (c.original == address::smearSolid) {  // CSP only uses it for the simplest brushes on a colour layer
-            at<int>(self, 0x1dc) = at<int>(self, 0x1e8) = 0, at<void*>(self, 0x158) = nullptr;
+            at<int>(self, inPlotter(0x1dc)) = at<int>(self, inPlotter(0x1e8)) = 0, at<void*>(self, 0x158) = nullptr;
             at<int>(picked.raw, 0x80) = 0x20, at<int>(picked.raw, 0x94) = 4;
         }
         at<int>(self, inPlotter(0x1f0)) = rng() % 2, at<int>(self, inPlotter(0x1f4)) = int(rng() % 5);
         at<int>(totals, 0x40) = rng() % 2, at<int>(totals, 0x44) = int(rng() % 5);
         if (rng() % 3 == 0 && c.family != kColour)  // the brush's own colour, here and there
             for (int i = 0; i < width + kGuard; ++i)
-                if (rng() % 2) for (int k = 0; k < 3; ++k) layer.colour<uint16_t>()[4 * i + k] = uint16_t(at<int>(self, (c.family == kSmear ? 0x29c : 0x254) - 4 * k));
+                if (rng() % 2) for (int k = 0; k < 3; ++k) layer.colour<uint16_t>()[4 * i + k] = uint16_t(at<int>(self, inPlotter(c.family == kSmear ? 0x29c : 0x254) - 4 * k));
         randomTexture(texture, paper.data(), kTexture, kTexture, int(rng() % 10), rng);
         at<int>(tip, 0x20) = rng() % 2;
         for (int o : {0x8, 0x10, 0x18, 0x20}) at<uint64_t>(totals, o) = rng();
         at<int>(totals, 0x28) = int(rng() % 1000);
-        at<int>(copy, 0x94) = int(rng() % 100) - 50, at<int>(copy, 0x98) = int(rng() % 60) - 40;
+        at<int>(copy, 0x94 - layout::copyCut) = int(rng() % 100) - 50, at<int>(copy, 0x98 - layout::copyCut) = int(rng() % 60) - 40;
     }
     void shape(double diameter, double cx, double cy, double angle, double squash) {
         const double s = 2.0 * kTable / diameter * 256;
@@ -175,7 +175,7 @@ struct Rig {
     // The blur of a round tip starts from a row of the tip that CSP has looked up already.
     void lookUp(int y) {
         const int r = int((at<int64_t>(tip, 0x30) * y - at<int64_t>(tip, 0x40)) >> 8);
-        at<int>(tip, 0x48) = at<int>(self, 0x1d8) ? r : std::min(std::abs(r), kTable - 1) << 8;
+        at<int>(tip, 0x48) = at<int>(self, inPlotter(0x1d8)) ? r : std::min(std::abs(r), kTable - 1) << 8;
     }
     void line(double u, double v, double du, double dv) {
         const auto q = [](double x, double k) { return int(lround(x * k)); };
@@ -223,7 +223,7 @@ static bool verify(const Case& c, RowFn original, unsigned seed, char* report, s
         if (const auto now = r.state(); now != expected) {
             const size_t at = size_t(std::mismatch(now.begin(), now.end(), expected.begin()).first - now.begin());
             snprintf(report, size, "%-18s DIFFERS in round %d, byte %zu: %d for %d; row of %d, surfaces %zu %zu; tip %d%s, texture %d, selection %d, perceptual %d, sums %d %d, continues %d\n", c.name, round, at, now[at], expected[at], w,
-                     r.layer.bytes.size(), r.mask.bytes.size(), look.kind, look.tiled ? " tiled" : "", csp::at<int>(r.self, 0x1e8), csp::at<void*>(r.self, 0x158) != nullptr, csp::at<int>(r.self, inPlotter(0x1f0)), csp::at<int>(r.totals, 0x40), csp::at<int>(r.self, 0x26c), csp::at<int>(r.self, 0x2a0));
+                     r.layer.bytes.size(), r.mask.bytes.size(), look.kind, look.tiled ? " tiled" : "", csp::at<int>(r.self, inPlotter(0x1e8)), csp::at<void*>(r.self, 0x158) != nullptr, csp::at<int>(r.self, inPlotter(0x1f0)), csp::at<int>(r.totals, 0x40), csp::at<int>(r.self, inPlotter(0x26c)), csp::at<int>(r.self, inPlotter(0x2a0)));
             return false;
         }
         pixels += w;
@@ -239,15 +239,15 @@ static double dabMs(const Case& c, RowFn f, Look look, bool perceptual, std::mt1
     r.picked = Surface(D + kGuard, 1, 1, 4, 0x20, false, rng);
     r.brush(c, rng);
     r.shape(D, D / 2.0, D / 2.0, 0, 1);
-    for (int o : {0x1d8, 0x2a0, 0x26c, 0x1dc}) at<int>(r.self, o) = 0;
+    for (int o : {0x1d8, 0x2a0, 0x26c, 0x1dc}) at<int>(r.self, inPlotter(o)) = 0;
     at<void*>(r.self, 0x158) = nullptr;
-    at<int>(r.self, 0x1d4) = at<int>(r.self, 0x1e8) = at<int>(r.self, 0x268) = 1;
-    for (int o : {0x1e0, 0x27c, 0x290}) at<int>(r.self, o) = 0x6000;
-    for (int o : {0x1e4, 0x258}) at<int>(r.self, o) = 0x4000;
+    at<int>(r.self, inPlotter(0x1d4)) = at<int>(r.self, inPlotter(0x1e8)) = at<int>(r.self, inPlotter(0x268)) = 1;
+    for (int o : {0x1e0, 0x27c, 0x290}) at<int>(r.self, inPlotter(o)) = 0x6000;
+    for (int o : {0x1e4, 0x258}) at<int>(r.self, inPlotter(o)) = 0x4000;
     if (!look.kind) at<int>(r.self, inPlotter(0x228)) = 1;
     at<int>(r.picked.raw, 0x80) = 0x20;
     at<int>(r.texture, 0x48) = 1;
-    at<int>(r.copy, 0x94) = at<int>(r.copy, 0x98) = 0;
+    at<int>(r.copy, 0x94 - layout::copyCut) = at<int>(r.copy, 0x98 - layout::copyCut) = 0;
     at<int>(r.self, inPlotter(0x1f0)) = at<int>(r.totals, 0x40) = perceptual, at<int>(r.totals, 0x44) = at<int>(r.self, inPlotter(0x1f4)) = 2;
     std::vector<double> t;
     for (int run = 0; run < 5; ++run) {

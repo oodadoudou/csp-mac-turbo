@@ -26,7 +26,7 @@ public:
     explicit Row(void* self, bool withMask = true)
         : alpha_(plane(at<void*>(self, 0x150), 0x58)), colour_(plane(at<void*>(self, 0x150), 0x60)),
           mask_(withMask ? plane(at<void*>(self, 0x148), 0x58) : nullptr),
-          load_(at<uint32_t>(self, 0x258)), brush_{at<uint32_t>(self, 0x254), at<uint32_t>(self, 0x250), at<uint32_t>(self, 0x24c)},
+          load_(at<uint32_t>(self, csp::inPlotter(0x258))), brush_{at<uint32_t>(self, csp::inPlotter(0x254)), at<uint32_t>(self, csp::inPlotter(0x250)), at<uint32_t>(self, csp::inPlotter(0x24c))},
           totals_{at<void*>(self, 0x20)} {
         if (!mixesPerceptually(self) && !totals_.perceptual()) return;
         void* const tables = curveTables();
@@ -41,7 +41,7 @@ public:
 
     // Starts from an earlier state of the layer wherever that has more paint.
     void startFrom(void* self) {
-        if (!at<int>(self, 0x2a0)) return;
+        if (!at<int>(self, csp::inPlotter(0x2a0))) return;
         oldAlpha_ = plane(at<void*>(self, 0x120), 0x58);
         oldColour_ = plane(at<void*>(self, 0x120), 0x60);
         if (mask_) oldMask_ = plane(at<void*>(self, 0xf0), 0x58);
@@ -225,7 +225,7 @@ void paintTip(void* self, int left, int count, int y, const Tip& tip) {
 class Under {
 public:
     explicit Under(void* self) : sums_(self), alpha_(plane(at<void*>(self, 0x150), 0x58)), colour_(plane(at<void*>(self, 0x150), 0x60)) {
-        if (at<int>(self, 0x2a0)) oldAlpha_ = plane(at<void*>(self, 0x120), 0x58), oldColour_ = plane(at<void*>(self, 0x120), 0x60);
+        if (at<int>(self, csp::inPlotter(0x2a0))) oldAlpha_ = plane(at<void*>(self, 0x120), 0x58), oldColour_ = plane(at<void*>(self, 0x120), 0x60);
     }
     // CSP counts empty pixels of the earlier state for round tips, but not for others.
     void add(int i, int n, const uint32_t* coverage, bool countsEmpty) {
@@ -260,7 +260,7 @@ bool onColours(void* self) { return at<int>(at<void*>(self, 0x150), 0x80) & 0x20
 
 void mixSumRound(void* self, int left, int right, int y) {
     // With a selection CSP reads the earlier state one step behind.
-    if (!ready(self) || !onColours(self) || (at<void*>(self, 0x158) && at<int>(self, 0x2a0))) return g_cspMix.sumRound(self, left, right, y);
+    if (!ready(self) || !onColours(self) || (at<void*>(self, 0x158) && at<int>(self, csp::inPlotter(0x2a0)))) return g_cspMix.sumRound(self, left, right, y);
     const Dress dress(self, left, y);
     Under under(self);
     uint32_t on[kChunk];

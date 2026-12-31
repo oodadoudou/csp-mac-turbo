@@ -1,0 +1,113 @@
+# CLIP STUDIO PAINT 4.1.4, Apple Silicon
+version 4.1.4
+uuid 4A8610E3-0196-339A-989F-2B009C8FEB83
+slots 0x1063c7800
+
+# Function entries that get redirected.
+compositeNormalOpaque 0x10332c3bc
+compositeNormal 0x10332c100
+tipSolid 0x10335c598
+tipRound 0x10335c450
+tipRoundRotated 0x10335c35c
+tipImageNearest 0x10335f1f0
+tipImageSmooth 0x10335f0fc
+tipImageNearestFull 0x10335ef90
+tipImageSmoothFull 0x10335ee0c
+paintNormal 0x10332bce4
+paintNormalColours 0x10332b774
+paintMultiply 0x10332c8c0
+edgeDistance 0x103379404
+texturePixel 0x1033c5168
+jobDab 0x1033480a8
+jobComposite 0x103348434
+waitForWorker 0x103347f30
+compositeTiles 0x103324f5c
+compositePrepared 0x103324714
+warpFieldNearest 0x1034ecfe0
+warpFieldSmooth 0x1034ec770
+warpImageNearest 0x1034f2b9c
+warpImageSmooth 0x1034f26b8
+previewEvent 0x103b058e8
+curveChanged 0x1013b8914
+curveTick 0x1013b9848
+levelsChanged 0x100cee6e0
+levelsTick 0x100cf07c0
+curveDialog 0x1013b78d4
+curvePoint 0x10444ca98
+dabSpan 0x103358ab4
+dabTipSpan 0x1033599b4
+dabSoftRound 0x103356b9c
+dabHardRound 0x103356ec8
+dabFlatRound 0x1033569bc
+dabTip 0x10335859c
+dabUprightTip 0x103357b80
+placeDab 0x103364e28
+mixTip 0x10335f584
+mixRound 0x10335c8ac
+mixSolid 0x10335cc58
+mixSumRound 0x10335c698
+mixSumTip 0x10335f2fc
+tipRoundFull 0x10335c0cc
+smearSum 0x10335de60
+smearSolid 0x10335dfc0
+smearRound 0x10335e1c0
+smearTip 0x10335e6b4
+colourRound 0x10335bdfc
+colourTip 0x10335ec14
+blurRound 0x10335d3d8
+blurTip 0x10335fccc
+pickupCopy 0x102e00fc8
+pickupMix 0x103322d18
+parallelLoop 0x10418ea10
+blurPlainAcross 0x103320d80
+blurPlainDown 0x103320e90
+
+# Called or read, not redirected.
+use colourState 0x1063b54a0
+use colourRead 0x104410e84
+use colourWrite 0x101167b8c
+use colourMayChange 0x101127394
+use dialogIsOpen 0x102f72d50
+use surfaceWidth 0x104a3f9b4
+use surfaceHeight 0x104a3f9bc
+use surfaceEmpty 0x104a3c8d4
+use iteratorInit 0x104a476b8
+use iteratorLock 0x104a47890
+use iteratorSeek 0x104a4795c
+use iteratorEnd 0x104a477f0
+use pixelKind 0x104a47a14
+use pixelFlags 0x104a47a3c
+use colourStep 0x104a47a2c
+use colourPitch 0x104a47a34
+use planePixels 0x104a479d0
+use releaseShared 0x10001020c
+use freeMemory 0x10510f418
+use getMemory 0x10510f448
+use copyMemory 0x105111728
+use mixCurves 0x1062d6740
+use dabMix 0x103355f18
+use edgeApply 0x10337912c
+use edgeNoise 0x105cc1b78
+use callWorker 0x1007c0408
+use dragLoop 0x102deabc4
+use milliseconds 0x104331854
+use previewStep 0x103b06138
+use messageNumber 0x102eecc64
+use curveMoved 0x1063b54a8
+use sendMessage 0x102f8c7b0
+
+# The parts of a window that the grey view looks for.
+use windowTable 0x106070218
+use documentsTable 0x1060d7200
+use canvasTable 0x10608e8a0
+use blurPlainOutside 0x1033216a8
+use blurRow 0x1033217e8
+use blurColumn 0x103321c40
+
+# How CSP lays out its data; see src/csp_layout.h.
+layout compositorSize 0x1e0
+layout edgeSize 0xf8
+layout colourSlot 0x58
+layout plotterCut 0x18
+layout edgeColumns 0xb0
+layout copyCut 0x30

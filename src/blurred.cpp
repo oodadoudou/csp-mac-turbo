@@ -19,10 +19,10 @@ public:
     Copy(void* self, int left, int y) {
         void* const copy = at<void*>(self, 0x50);
         void* const picture = at<void*>(copy, 0x18);
-        const int side = at<int>(copy, 0x68) - 1;
-        const int row = std::min(side, std::max(0, y - at<int>(copy, 0x98)));
+        const int side = at<int>(copy, 0x68 - layout::copyCut) - 1;
+        const int row = std::min(side, std::max(0, y - at<int>(copy, 0x98 - layout::copyCut)));
         line_ = at<const uint8_t*>(picture, 0x40) + long(at<int>(picture, 0x14)) * row;
-        start_ = left - at<int>(copy, 0x94), last_ = side;
+        start_ = left - at<int>(copy, 0x94 - layout::copyCut), last_ = side;
     }
     static bool readable(void* self) { return at<int>(at<void*>(at<void*>(self, 0x50), 0x18), 0x28) == 8; }
     uint16x8x4_t read(int i) const {
@@ -44,7 +44,7 @@ class Layer {
 public:
     explicit Layer(void* self) : alpha_(plane(at<void*>(self, 0x150), 0x58)), colour_(plane(at<void*>(self, 0x150), 0x60)), mask_(plane(at<void*>(self, 0x148), 0x58)) {}
     void startFrom(void* self) {
-        if (!at<int>(self, 0x2a0)) return;
+        if (!at<int>(self, csp::inPlotter(0x2a0))) return;
         oldAlpha_ = plane(at<void*>(self, 0x120), 0x58), oldColour_ = plane(at<void*>(self, 0x120), 0x60);
         if (mask_) oldMask_ = plane(at<void*>(self, 0xf0), 0x58);
     }
@@ -79,8 +79,8 @@ private:
 class Smudge {
 public:
     Smudge(void* self, bool tip)
-        : tip_(tip), mixer_(mixesPerceptually(self) ? Mixer::perceptual(linearity(self)) : Mixer()), load_(at<uint32_t>(self, 0x258)), own_(at<uint32_t>(self, 0x27c)),
-          thicken_(at<uint32_t>(self, 0x280)), brush_(evenly(at<uint32_t>(self, 0x24c), at<uint32_t>(self, 0x250), at<uint32_t>(self, 0x254))) {}
+        : tip_(tip), mixer_(mixesPerceptually(self) ? Mixer::perceptual(linearity(self)) : Mixer()), load_(at<uint32_t>(self, csp::inPlotter(0x258))), own_(at<uint32_t>(self, csp::inPlotter(0x27c))),
+          thicken_(at<uint32_t>(self, csp::inPlotter(0x280))), brush_(evenly(at<uint32_t>(self, csp::inPlotter(0x24c)), at<uint32_t>(self, csp::inPlotter(0x250)), at<uint32_t>(self, csp::inPlotter(0x254)))) {}
 
     void paint(Layer::Spot& s, Wide w, uint16x8_t visited, const uint16x8x4_t& copy) const {
         const uint16x8_t none = vceqzq_u16(copy.val[3]);

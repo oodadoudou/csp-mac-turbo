@@ -28,7 +28,7 @@ inline Colours choose(uint16x8_t where, const Colours& a, const Colours& b) { re
 inline uint16x8_t some(Wide v) { return vcombine_u16(vmovn_u32(vtstq_u32(v.lo, v.lo)), vmovn_u32(vtstq_u32(v.hi, v.hi))); }
 
 inline uint16_t* plane(void* iterator, int offset) { return iterator ? at<uint16_t*>(iterator, offset) : nullptr; }
-inline void* textureOf(void* self) { return at<int>(self, 0x1e8) ? at<void*>(self, 0x38) : nullptr; }
+inline void* textureOf(void* self) { return at<int>(self, csp::inPlotter(0x1e8)) ? at<void*>(self, 0x38) : nullptr; }
 
 // (keep * a + take * b) / 0x8000, rounded.
 inline Wide between(Wide keep, Wide a, Wide take, Wide b) {

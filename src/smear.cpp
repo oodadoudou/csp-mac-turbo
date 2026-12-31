@@ -35,8 +35,8 @@ public:
     TipInk(void* self, bool perceptual) : mixer_(mixerFor(self, perceptual)), wide_(perceptual) {
         const uint32_t scale = perceptual ? 257 : 1;
         const auto brush = [&](int offset) { return evenly(at<uint32_t>(self, offset) * scale, at<uint32_t>(self, offset + 4) * scale, at<uint32_t>(self, offset + 8) * scale); };
-        plain_ = evenly(at<uint32_t>(self, 0x24c), at<uint32_t>(self, 0x250), at<uint32_t>(self, 0x254));
-        first_ = brush(0x24c), second_ = brush(0x25c);
+        plain_ = evenly(at<uint32_t>(self, csp::inPlotter(0x24c)), at<uint32_t>(self, csp::inPlotter(0x250)), at<uint32_t>(self, csp::inPlotter(0x254)));
+        first_ = brush(csp::inPlotter(0x24c)), second_ = brush(csp::inPlotter(0x25c));
     }
     template <class Tip>
     Colours operator()(const TipStep& s) const {
@@ -65,8 +65,8 @@ private:
 // Mixes the colour under the last dab into the colour of a pixel.
 class PickedInk {
 public:
-    PickedInk(void* self, const Mixer& mixer) : mixer_(mixer), density_(at<uint32_t>(self, 0x290)), keep_(at<uint32_t>(self, 0x27c)),
-                                                under_(evenly(at<uint32_t>(self, 0x284), at<uint32_t>(self, 0x288), at<uint32_t>(self, 0x28c))) {
+    PickedInk(void* self, const Mixer& mixer) : mixer_(mixer), density_(at<uint32_t>(self, csp::inPlotter(0x290))), keep_(at<uint32_t>(self, csp::inPlotter(0x27c))),
+                                                under_(evenly(at<uint32_t>(self, csp::inPlotter(0x284)), at<uint32_t>(self, csp::inPlotter(0x288)), at<uint32_t>(self, csp::inPlotter(0x28c)))) {
         take_ = uint32_t(uint64_t((kOne - keep_) * density_) * 0x80008001u >> 47);
     }
     Colours operator()(const Colours& c) const { return !density_ ? c : !keep_ ? under_ : mixer_.weighted(keep_, c, take_, under_); }
@@ -91,8 +91,8 @@ public:
     static const Palette* of(void* self, bool tipPerceptual, const Mixer& mixer, const TipInk& ink, const PickedInk& picked) {
         thread_local Palette palette;
         Key key{};
-        memcpy(key.colours, &at<uint32_t>(self, 0x24c), sizeof key.colours);
-        memcpy(key.under, &at<uint32_t>(self, 0x27c), sizeof key.under);
+        memcpy(key.colours, &at<uint32_t>(self, csp::inPlotter(0x24c)), sizeof key.colours);
+        memcpy(key.under, &at<uint32_t>(self, csp::inPlotter(0x27c)), sizeof key.under);
         key.tipPerceptual = tipPerceptual, key.linearity = linearity(self), key.kind = int(Tip::kind), key.smooth = Tip::smooth;
         if (memcmp(&key, &palette.key_, sizeof key)) palette.fill<Tip>(mixer, ink, picked), palette.key_ = key;
         return &palette;
@@ -149,10 +149,10 @@ template <class Channel>
 class Stroke {
 public:
     explicit Stroke(void* self, const Mixer& mixer)
-        : mask_(plane(at<void*>(self, 0x148), 0x58)), colour_(at<Channel*>(at<void*>(self, 0x150), 0x60)), cap_(at<uint32_t>(self, 0x1e0)),
-          replace_(at<int>(self, 0x1dc) != 0), mixer_(mixer) {}
+        : mask_(plane(at<void*>(self, 0x148), 0x58)), colour_(at<Channel*>(at<void*>(self, 0x150), 0x60)), cap_(at<uint32_t>(self, csp::inPlotter(0x1e0))),
+          replace_(at<int>(self, csp::inPlotter(0x1dc)) != 0), mixer_(mixer) {}
     void startFrom(void* self) {
-        if (!at<int>(self, 0x2a0)) return;
+        if (!at<int>(self, csp::inPlotter(0x2a0))) return;
         oldMask_ = plane(at<void*>(self, 0xf0), 0x58);
         oldColour_ = at<const Channel*>(at<void*>(self, 0x120), 0x60);
     }
@@ -266,10 +266,10 @@ private:
     bool counts_;
 };
 
-Colours dabColour(void* self) { return evenly(at<uint32_t>(self, 0x294), at<uint32_t>(self, 0x298), at<uint32_t>(self, 0x29c)); }
+Colours dabColour(void* self) { return evenly(at<uint32_t>(self, csp::inPlotter(0x294)), at<uint32_t>(self, csp::inPlotter(0x298)), at<uint32_t>(self, csp::inPlotter(0x29c))); }
 bool strokeIsPerceptual(void* self) { return mixesPerceptually(self) && flags(pickedUp(self)) & kColourLayer; }
 bool tipIsPerceptual(void* self) {
-    return !at<int>(self, 0x26c) && at<int>(self, 0x268) && flags(pickedUp(self)) & kColourLayer && at<int>(self, csp::inPlotter(0x1f0));
+    return !at<int>(self, csp::inPlotter(0x26c)) && at<int>(self, csp::inPlotter(0x268)) && flags(pickedUp(self)) & kColourLayer && at<int>(self, csp::inPlotter(0x1f0));
 }
 
 // Coverage of one stretch of a tip row, and the samples it came from.
@@ -304,7 +304,7 @@ void smearTipRow(void* self, int left, int count, int y, const Tip& tip) {
     Stroke<uint16_t> stroke(self, mixer);
     stroke.startFrom(self);
     Seen seen(self);
-    const bool onlySum = at<int>(self, 0x26c), oneColour = at<int>(self, csp::inPlotter(0x228)) == 1, continues = at<int>(self, 0x2a0);
+    const bool onlySum = at<int>(self, csp::inPlotter(0x26c)), oneColour = at<int>(self, csp::inPlotter(0x228)) == 1, continues = at<int>(self, csp::inPlotter(0x2a0));
     const Colours dab = dabColour(self);
     constexpr int kWorthTable = 64;
     const Palette* palette = nullptr;
@@ -344,7 +344,7 @@ void colourTipRow(void* self, int left, int count, int y, const Tip& tip) {
     const Dress dress(self, left, y);
     Stroke<uint8_t> stroke(self, plain);
     stroke.startFrom(self);
-    const bool continues = at<int>(self, 0x2a0);
+    const bool continues = at<int>(self, csp::inPlotter(0x2a0));
     Stretch s;
     for (int start = 0; start < count; start += kChunk) {
         const int size = std::min(kChunk, count - start);
@@ -369,7 +369,7 @@ void colourTipRow(void* self, int left, int count, int y, const Tip& tip) {
 }
 
 void findTiles(void* self, int left, int y) {
-    if (at<int>(self, 0x2a0)) csp::seek(at<void*>(self, 0x120), left, y);
+    if (at<int>(self, csp::inPlotter(0x2a0))) csp::seek(at<void*>(self, 0x120), left, y);
     csp::seek(at<void*>(self, 0x150), left, y);
     csp::seek(pickedUp(self), left, y);
 }
@@ -455,8 +455,8 @@ void colourRound(void* self, int left, int right, int y, int strength) {
     const Dress dress(self, left, y);
     Stroke<uint8_t> stroke(self, plain);
     stroke.startFrom(self);
-    const Colours brush = evenly(at<uint32_t>(self, 0x24c), at<uint32_t>(self, 0x250), at<uint32_t>(self, 0x254));
-    const bool continues = at<int>(self, 0x2a0);
+    const Colours brush = evenly(at<uint32_t>(self, csp::inPlotter(0x24c)), at<uint32_t>(self, csp::inPlotter(0x250)), at<uint32_t>(self, csp::inPlotter(0x254)));
+    const bool continues = at<int>(self, csp::inPlotter(0x2a0));
     const int count = right - left + 1;
     uint32_t coverage[kChunk] = {}, on[kChunk];
     for (int start = 0; start < count; start += kChunk) {

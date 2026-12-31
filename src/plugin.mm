@@ -44,7 +44,8 @@ std::vector<Replacement> replacements() {
         with("edgeDistance", edgeDistance),                   with("texturePixel", texturePixel),
         with("waitForWorker", waitForWorker),                 with("compositeTiles", compositeTiles),
         with("compositePrepared", compositePrepared),         with("blurAcross", blurAcross),
-        with("blurDown", blurDown),
+        with("blurDown", blurDown),                           with("blurPlainAcross", blurPlainAcross),
+        with("blurPlainDown", blurPlainDown),
         with("warpFieldNearest", warpFieldNearest, kLiquify), with("warpFieldSmooth", warpFieldSmooth, kLiquify),
         with("warpImageNearest", warpImageNearest, kLiquify), with("warpImageSmooth", warpImageSmooth, kLiquify),
         with("previewEvent", previewEvent, kPreview),         with("hsvStep", hsvStep, kPreview),
@@ -84,6 +85,8 @@ void linkOriginals() {
     g_cspCompositeTiles = cspVersion<void(void*, uint64_t, uint64_t)>("compositeTiles");
     g_cspBlurAcross = cspVersion<std::remove_pointer_t<BlurAcrossFn>>("blurAcross");
     g_cspBlurDown = cspVersion<std::remove_pointer_t<BlurDownFn>>("blurDown");
+    g_cspBlurPlainAcross = cspVersion<std::remove_pointer_t<BlurPlainFn>>("blurPlainAcross");
+    g_cspBlurPlainDown = cspVersion<std::remove_pointer_t<BlurPlainFn>>("blurPlainDown");
     g_cspCompositePrepared = cspVersion<void(void*, uint64_t, uint64_t)>("compositePrepared");
     link(g_cspWarpFieldNearest, "warpFieldNearest");
     link(g_cspWarpFieldSmooth, "warpFieldSmooth");

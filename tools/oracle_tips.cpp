@@ -44,9 +44,9 @@ struct Rig {
         at<void*>(self, 0x8) = tip;
         at<void*>(self, 0x148) = blockDst;
         at<void*>(self, 0xf0) = blockFloor;
-        at<void*>(self, 0x238) = image.data();
-        at<int>(self, 0x240) = iw;
-        at<int>(self, 0x244) = 1;
+        at<void*>(self, csp::inPlotter(0x238)) = image.data();
+        at<int>(self, csp::inPlotter(0x240)) = iw;
+        at<int>(self, csp::inPlotter(0x244)) = 1;
         at<int>(self, csp::inPlotter(0x200)) = (iw << 15) - 1;
         at<int>(self, csp::inPlotter(0x204)) = (ih << 15) - 1;
         at<const void*>(tip, 0x8) = kRoundTable.data();
@@ -60,7 +60,7 @@ struct Rig {
         for (auto& v : bits) v = uint8_t(rng());
         randomTexture(texture, paper.data(), 64, 64, mode < 0 ? int(rng() % 10) : mode, rng);
         at<int>(self, 0x90) = 1;
-        at<int>(self, 0x1e8) = mode >= 0 || rng() % 4 != 0;
+        at<int>(self, csp::inPlotter(0x1e8)) = mode >= 0 || rng() % 4 != 0;
         at<void*>(self, 0x38) = texture;
         at<int>(bitmap, 0x10) = 40;
         at<uint8_t*>(bitmap, 0x28) = bits.data();
@@ -92,11 +92,11 @@ static bool verify(const Case& c, RowFn original, std::mt19937& rng) {
     for (int round = 0; round < 20000; ++round) {
         const int w = 1 + rng() % 256;
         Rig r(w, 1 + rng() % 40, 1 + rng() % 40, rng);
-        at<unsigned>(r.self, 0x1e0) = rng() % 4 ? 0x8000 : rng() % 0x8001;
-        at<unsigned>(r.self, 0x1e4) = rng() % 3 ? rng() % 0x8001 : 0x8000;
-        at<int>(r.self, 0x1dc) = c.image && !c.full ? 0 : rng() % 2;
+        at<unsigned>(r.self, csp::inPlotter(0x1e0)) = rng() % 4 ? 0x8000 : rng() % 0x8001;
+        at<unsigned>(r.self, csp::inPlotter(0x1e4)) = rng() % 3 ? rng() % 0x8001 : 0x8000;
+        at<int>(r.self, csp::inPlotter(0x1dc)) = c.image && !c.full ? 0 : rng() % 2;
         if (c.full) r.dress(-1, rng() % 2, rng);
-        at<int>(r.self, 0x2a0) = rng() % 2;
+        at<int>(r.self, csp::inPlotter(0x2a0)) = rng() % 2;
         at<int>(r.self, csp::inPlotter(0x22c)) = rng() % 2;
         at<int>(r.self, csp::inPlotter(0x230)) = rng() % 2;
         r.shape(10 + unit() * 400, unit() * w, unit() * 40, unit() * 6.3, 1 + unit() * 5);
@@ -129,8 +129,8 @@ static bool verify(const Case& c, RowFn original, std::mt19937& rng) {
 static double dabMs(const Case& c, RowFn f, bool painted, std::mt19937& rng) {
     constexpr int D = 1000, tile = 256;
     Rig r(D, 600, 600, rng);
-    at<unsigned>(r.self, 0x1e0) = 0x8000;
-    at<unsigned>(r.self, 0x1e4) = 0x4000;
+    at<unsigned>(r.self, csp::inPlotter(0x1e0)) = 0x8000;
+    at<unsigned>(r.self, csp::inPlotter(0x1e4)) = 0x4000;
     if (c.full) r.dress(1, false, rng);
     std::vector<uint16_t> layer(size_t(D) * D, painted ? 0x8000 : 0);
     std::vector<double> t;

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 #pragma STDC FP_CONTRACT OFF  // results have to match CSP bit for bit
@@ -31,7 +32,12 @@ struct Edge {
     int darken() const { return at<int>(raw, 0x40); }
     csp::Rect bounds() const { return at<csp::Rect>(raw, 0x44); }
     // CSP clears this row number after each compositing job, so it can tell which job a result belongs to.
-    uint32_t& job() const { return at<uint32_t>(raw, 0xf0); }
+    // 4.1 remembers no rows but the columns around the last pixel; there it is the number of columns.
+    uint32_t& job() const { return at<uint32_t>(raw, layout::edgeColumns ? layout::edgeColumns : 0xf0); }
+    // Makes 4.1 start afresh instead of believing that number.
+    void forgetLastPixel() const {
+        if (layout::edgeColumns) at<int>(raw, 0xe8) = std::numeric_limits<int>::min();
+    }
 
     // At a distance of exactly the radius the edge has no strength left, so not finding such a pixel changes nothing.
     bool supported() const {
@@ -167,6 +173,7 @@ bool solve(const Edge& e, const csp::Rect& area, Field& f) {
         }
     }
     static std::atomic<uint32_t> jobs{0};
+    e.forgetLastPixel();
     f.job = e.job() = ++jobs | 0x80000000u;  // negative, so CSP never takes it for one of its rows
     return true;
 }
