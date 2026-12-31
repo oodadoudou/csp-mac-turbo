@@ -18,7 +18,7 @@ static int apart(Rgb a, Rgb b) { return std::max({std::abs(byte(a.r) - byte(b.r)
 
 static void checkLayout() {
     using namespace layout;
-    double board = 1e9, over = 0, row = 1e9, square = 0, empty = 0;
+    double board = 1e9, over = 0, row = 1e9, square = 0, empty = 0, above = 0, across = 0;
     int covered = 0, beside = 0;
     for (bool large : {false, true})
         for (int count : {-1, 0, 3, 6})  // -1: the plane, which has its own four
@@ -29,14 +29,18 @@ static void checkLayout() {
                     board = std::min({board, b.w, b.h});
                     row = std::min(row, p.row);
                     for (const Box& x : {b, c, t, s}) over = std::max({over, -x.x, -x.y, x.x + x.w - w, x.y + x.h - h});
-                    const bool aside = b.x + b.w <= t.x;
+                    const bool aside = b.x + b.w <= t.x, swatchesAside = !large && p.swatchRows && b.x + b.w <= s.x;
                     bool clear = aside || b.y >= t.y + t.h;
                     if (large && count >= 0) clear = clear && c.y >= t.y + t.h && (aside || b.y >= c.y + c.h);
                     if (p.swatchRows) {
-                        clear = clear && t.y >= s.y + s.h;
+                        clear = clear && (swatchesAside ? s.y >= t.y + t.h : t.y >= s.y + s.h);
                         square = std::max(square, std::fabs((s.w + kSwatchGap) / p.columns - (s.h - kSwatchHead + kSwatchGap) / p.swatchRows));
                     }
                     covered += !clear;
+                    if (!large) {
+                        above = std::max(above, b.h - b.w - (swatchesAside ? 1e9 : 0));
+                        if (h >= 220) across = std::max(across, std::fabs(b.w - b.h));
+                    }
                     if (aside) ++beside;
                     else if (large) empty = std::max(empty, (b.h - b.w) / ((w - 2 * kMargin + kSwatchGap) / p.columns));
                 }
@@ -46,9 +50,11 @@ static void checkLayout() {
     check(!covered, "no part covers another, wrong sizes", covered);
     check(square < 1, "swatches are square, points off", square);
     check(empty < 1.05, "a high window leaves about a row of swatches empty at most, rows", empty);
+    check(above <= 32, "a small window that is made higher fills up with swatches, points left empty", above);
+    check(across <= 72, "a small window of any shape leaves no large empty patch, points", across);
     check(beside > 0, "a wide window puts the board beside the sliders, sizes", beside);
     const Parts usual = arrange(layout::usual(true), true, false, kRows), turned = arrange(layout::usual(true), true, true, 3), small = arrange(layout::usual(false), false, false, kRows);
-    check(usual.columns == 10 && usual.swatchRows == 2 && usual.board.h > 243 && usual.board.y == turned.board.y && usual.swatches.h == turned.swatches.h && small.board.w == 150 && small.board.h == 150,
+    check(usual.columns == 10 && usual.swatchRows == 2 && usual.board.h > 243 && usual.board.y == turned.board.y && usual.swatches.h == turned.swatches.h && small.board.w == 150 && small.board.h == 150 && !small.swatchRows,
           "the usual picker is as before, and the same with either board", usual.board.h);
     const Size room{1300, 800}, none = fitted({0, 0}, true, room, false, kRows), tiny = fitted({1, 1}, true, room, true, 6), huge = fitted({9000, 9000}, true, room, false, kRows);
     check(none.w == 264 && none.h == 440 && tiny.w == leastWidth(true) && tiny.h == leastHeight(true, tiny.w, true, 6) && huge.w == 1300 && huge.h == 800, "a saved size is kept usable, height", tiny.h);

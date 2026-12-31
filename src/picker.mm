@@ -203,7 +203,7 @@ double turn(double hue) { return hue / (2 * M_PI) - std::floor(hue / (2 * M_PI))
 - (bool)wheel { return [settingsStore() boolForKey:kWheel]; }
 - (int)count { return self.wheel ? _wheel.count : kRows; }
 
-// Small keeps the board and the lightness only. Each of the two has a size of its own, which dragging an edge changes.
+// Small keeps the board, the lightness and, given the room, the swatches. Each of the two has a size of its own, which dragging an edge changes.
 - (void)applySize {
     const bool large = self.large, wheel = self.wheel;
     _plane.hidden = wheel;

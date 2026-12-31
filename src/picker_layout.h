@@ -38,7 +38,7 @@ inline double swatches(int rows, double cell) { return rows > 0 ? kSwatchHead + 
 inline int rowsIn(double height, double cell) { return std::max(0, int(std::floor((height - kSwatchHead + kSwatchGap) / cell))); }
 }  // namespace detail
 
-// Small keeps the board and the lightness only.
+// Small has the board and the lightness only, until it is dragged larger than the board can use.
 constexpr Size usual(bool large) { return large ? Size{264, 440} : Size{170, 191}; }
 constexpr double leastWidth(bool large) { return large ? 220 : 150; }
 inline double leastHeight(bool large, double w, bool wheel, int count) {
@@ -72,11 +72,32 @@ inline Parts beside(Size s, double high, double side, bool wheel, int count) {
     const double strip = swatches(rows, cell), row = detail::row(count, left - strip), chosen = s.h - kTop - choice(wheel), sliders = chosen - count * row;
     return {{kMargin, kMargin, side, high}, {x, chosen, wide, choice(wheel)}, {x, sliders, wide, count * row}, row, {x, sliders - strip, wide, strip}, columns, rows};
 }
+
+// The board as large as it goes, with swatches in the room it cannot use: below it in a high window, beside it in a wide
+// one. The board gives up a little where that saves an empty patch.
+inline Parts compact(Size s) {
+    const double wide = s.w - 2 * kMargin, high = s.h - kTop - kRow - 2 * kNear, base = 2 * kNear + kRow;
+    const Parts bare = {{kMargin, base, wide, high}, {}, {kMargin, kNear, wide, kRow}, kRow, {}, 0, 0};
+    const auto growth = [](double size, double usual) { return std::clamp(size / usual, 1.0, kMostGrowth); };
+    if (high >= wide) {
+        const int columns = detail::columns(wide, growth(s.w, usual(true).w));
+        const double cell = (wide + kSwatchGap) / columns, spare = high - wide;
+        const int nearest = int(std::lround((spare - kNear - kSwatchHead + kSwatchGap) / cell)), rows = std::max(nearest, spare > (kNear + swatches(1, cell)) / 2 ? 1 : 0);
+        if (!rows) return bare;
+        const double strip = swatches(rows, cell), slider = kMargin + strip, board = slider + kRow + kNear;
+        return {{kMargin, board, wide, s.h - kTop - board}, {}, {kMargin, slider, wide, kRow}, kRow, {kMargin, kMargin, wide, strip}, columns, rows};
+    }
+    const double spare = wide - high, cell = std::clamp((spare - kMargin + kSwatchGap) / kLeastColumns, kCell, kCell * growth(high, usual(true).w - 2 * kMargin));
+    const int columns = std::max(kLeastColumns, int(std::lround((spare - kMargin + kSwatchGap) / cell))), rows = rowsIn(high, cell);
+    const double across = columns * cell - kSwatchGap, board = wide - kMargin - across, strip = swatches(rows, cell);
+    if (!rows || board < kSmallest || spare < (kMargin + across) / 2) return bare;
+    return {{kMargin, base, board, high}, {}, {kMargin, kNear, wide, kRow}, kRow, {2 * kMargin + board, base + high - strip, across, strip}, columns, rows};
+}
 }  // namespace detail
 
 inline Parts arrange(Size s, bool large, bool wheel, int count) {
     using namespace detail;
-    if (!large) return {{kMargin, kNear + kRow + kNear, s.w - 2 * kMargin, s.h - kTop - kRow - 2 * kNear}, {}, {kMargin, kNear, s.w - 2 * kMargin, kRow}, kRow, {}, 0, 0};
+    if (!large) return compact(s);
     const Parts stacked = above(s, wheel, count);
     const double high = s.h - kTop - kMargin, side = std::min(high, s.w - kMargin - kColumn), other = std::min(stacked.board.w, stacked.board.h) * (stacked.swatchRows ? kClearly : 1);
     const bool fits = side >= kLeastBoard && high >= block(wheel, count), better = (side >= kFills * high && side >= other) || stacked.board.h < kSmallest;
